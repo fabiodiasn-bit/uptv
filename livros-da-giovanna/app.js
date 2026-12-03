@@ -330,6 +330,7 @@ const IC = {
   lock: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   user: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6 8-6s7 1.5 8 6"/></svg>',
   mic: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  micBig: '<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
 };
 
@@ -423,7 +424,8 @@ function libraryView() {
       <div class="ystats"><span><b>${read.length}</b> ${read.length === 1 ? 'lido' : 'lidos'}</span><span><b>${pages.toLocaleString('pt-BR')}</b> páginas</span><span><b>${a ? fmtR(a.toFixed(1)) : '—'}</b> nota média</span></div>
       ${goal ? `<div class="mgoal"><span>✿ Meta: ${read.length} de ${goal}</span><div class="gbar"><i style="width:${Math.min(100, read.length / goal * 100)}%"></i></div></div>` : ''}
     </section>
-    ${reading.length ? `<section class="sec"><h2 class="sh"><span>Lendo agora</span></h2>${carousel(reading, b => slide(b, metaReading(b)), 'Lendo agora')}</section>` : ''}
+    <section class="voicehome"><span class="vh-ic" aria-hidden="true">${IC.mic}</span><div class="vh-t"><b>Fale em vez de digitar</b><span>Conte o que você sentiu sobre o livro e o app escreve e organiza para você.</span></div><button class="btn" id="voicehome">${IC.mic} Falar sobre um livro</button></section>
+    ${reading.length ? `<section class="sec"><h2 class="sh"><span>Lendo agora</span></h2>${carousel(reading, b => slide(b, metaReading(b) + `<button class="vmini" data-voice="${b.id}" aria-label="Falar sobre ${esc(b.title)}">${IC.mic} Falar</button>`), 'Lendo agora')}</section>` : ''}
     <section class="sec"><h2 class="sh"><span>Lidos em ${year}</span></h2>
       ${read.length ? carousel(read, b => slide(b, metaRead(b)), 'Lidos em ' + year) : `<div class="empty">Nenhuma leitura concluída em ${year} ainda ✿</div>`}</section>
     ${want.length ? `<section class="sec"><h2 class="sh"><span>Para ler</span></h2>${carousel(want, b => slide(b), 'Para ler')}</section>` : ''}
@@ -442,6 +444,7 @@ function bookView(id) {
       ${b.author ? `<p class="by">${esc(b.author)}</p>` : ''}${meta ? `<p class="meta">${meta}</p>` : ''}
       <div class="actions">
         ${b.status === 'want' ? `<button class="btn" id="start">Começar a ler</button>` : ''}
+        ${b.status !== 'want' ? `<button class="btn vtalk-big" data-voice="${b.id}">${IC.mic} Falar sobre este livro</button>` : ''}
         ${b.status === 'reading' ? `<button class="btn" id="finish">Concluí a leitura</button>` : ''}
         <button class="btn ghost" data-zoom="${b.id}">Sinopse e sumário</button>
         <button class="btn ghost" id="edit">Editar livro</button>
@@ -454,6 +457,7 @@ function bookView(id) {
 
     ${b.status === 'reading' ? `<section class="card" style="margin-top:20px">
       <h2 class="sh" style="font-size:20px"><span>Registrar leitura</span></h2>
+      <p class="vnote">Prefere falar? <button type="button" class="link" data-voice="${b.id}">Toque aqui e fale</button>: o app escreve e organiza para você.</p>
       ${b.pages ? `<div style="display:flex;justify-content:space-between;font-size:13px" class="muted"><span>${lastPage(b)} de ${b.pages} páginas</span><span>${pct(b)}%</span></div><div class="bar"><i style="width:${pct(b)}%"></i></div>` : ''}
       <form id="logf" class="quick" style="margin-top:18px">
         <div><label for="lp">Página</label><input id="lp" type="number" min="0" inputmode="numeric" placeholder="${lastPage(b) || ''}"></div>
@@ -627,10 +631,11 @@ function finishDialog(id) {
   const b = getBook(id), wasRead = b.status === 'read';
   const d = openDlg(`<form id="ff"><h2>${wasRead ? 'Sua resenha' : 'Leitura concluída'}</h2><p class="muted" style="margin:0 0 18px;font-size:15px">${esc(b.title)}</p>
     <div>${ratingInput(b.rating || 0)}</div>
-    <label for="fr">O que você achou?</label><textarea id="fr" placeholder="Escreva do seu jeito…">${esc(b.review)}</textarea>
+    <label for="fr">O que você achou? Escreva ou fale.</label><textarea id="fr" placeholder="Escreva do seu jeito…" style="min-height:140px">${esc(b.review)}</textarea>
+    ${voiceBarHTML()}
     <label for="fd">Concluído em</label><input id="fd" type="date" value="${b.finishedAt || today()}">
     <div class="actions"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" id="cx">${wasRead ? 'Cancelar' : 'Ainda não'}</button></div></form>`);
-  wireRating(d); $('#cx', d).onclick = closeDlg;
+  wireRating(d); $('#cx', d).onclick = closeDlg; attachVoice(d, $('#fr', d));
   $('#ff', d).onsubmit = e => {
     e.preventDefault();
     b.rating = Number($('#ri', d).dataset.v) || 0; b.review = $('#fr', d).value.trim();
@@ -713,11 +718,12 @@ function composeDialog(kind = 'note') {
   const d = openDlg(`<form id="cf"><h2>Nova publicação</h2><p class="muted" style="margin:4px 0 0;font-size:13px">Só você vê ✿</p>
     <div class="tabs" role="tablist" style="margin:16px 0 4px"><button type="button" role="tab" data-k="note" aria-selected="true">Nota</button><button type="button" role="tab" data-k="quote" aria-selected="false">Citação</button></div>
     <label for="ct" id="ctl">O que você está pensando ou lendo?</label><textarea id="ct" maxlength="600" style="min-height:110px" required></textarea>
+    ${voiceBarHTML()}
     <label for="cbk">Sobre qual livro? (opcional)</label><select id="cbk"><option value="">Nenhum</option>${db.books.map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join('')}</select>
     <div class="actions"><button class="btn" type="submit">Publicar</button><button class="btn ghost" type="button" id="cx">Cancelar</button></div></form>`);
   const sync = () => { d.querySelectorAll('[data-k]').forEach(t => t.setAttribute('aria-selected', t.dataset.k === k)); $('#ctl', d).textContent = k === 'quote' ? 'A frase que você quer guardar' : 'O que você está pensando ou lendo?'; };
   d.querySelectorAll('[data-k]').forEach(t => t.onclick = () => { k = t.dataset.k; sync(); }); sync();
-  $('#cx', d).onclick = closeDlg; $('#ct', d).focus();
+  $('#cx', d).onclick = closeDlg; attachVoice(d, $('#ct', d)); $('#ct', d).focus();
   $('#cf', d).onsubmit = e => {
     e.preventDefault(); const text = $('#ct', d).value.trim(); if (!text) return;
     db.posts.push({ id: uid(), kind: k, bookId: $('#cbk', d).value, text, ts: Date.now() });
@@ -725,7 +731,8 @@ function composeDialog(kind = 'note') {
   };
 }
 function createDialog() {
-  const d = openDlg(`<h2>Criar</h2><div class="stack" style="margin-top:16px;gap:10px"><button class="btn" id="cpost">Nova publicação</button><button class="btn ghost" id="cbook">Novo livro na estante</button><button class="btn ghost" id="cx">Cancelar</button></div>`);
+  const d = openDlg(`<h2>Criar</h2><div class="stack" style="margin-top:16px;gap:10px"><button class="btn vtalk-big" id="cvoice">${IC.mic} Falar sobre um livro</button><button class="btn ghost" id="cpost">Nova publicação</button><button class="btn ghost" id="cbook">Novo livro na estante</button><button class="btn ghost" id="cx">Cancelar</button></div>`);
+  $('#cvoice', d).onclick = () => { closeDlg(); pickVoiceBook(); };
   $('#cpost', d).onclick = () => { closeDlg(); composeDialog(); };
   $('#cbook', d).onclick = () => { closeDlg(); bookDialog(); };
   $('#cx', d).onclick = closeDlg;
@@ -754,12 +761,13 @@ const TIO = {
   lines: [
     'Olha só o que você fez: um aplicativo de verdade, só seu, cheio de cor, de renda e de personalidade. Que ideia criativa! Que capricho!',
     'Agora é a hora de aproveitar. Leia bastante, muitos livros, e vá enchendo esta estante de histórias.',
+    'Não precisa ficar digitando: toque no microfone, fale o que você sentiu, e o app escreve e organiza o texto para você.',
     'Em cada livro que você ler, escreva o que viveu: o que achou, o que sentiu, o que te fez rir, chorar ou pensar. Enquanto lê, anote no histórico do livro. Quando terminar, escreva a sua resenha e dê as estrelas. Coloque as suas opiniões e as suas sensações, do seu jeito.',
     'Daqui a um tempo, você vai olhar para trás e ver cada leitura contada por você. Isso vai ser um tesouro.'
   ],
   sign: 'Titio ama'
 };
-const TIO_VERSION = 'v2';
+const TIO_VERSION = 'v3';
 function showTio(done, preview = false) {
   document.getElementById('tio')?.remove();
   const el = document.createElement('div'); el.id = 'tio'; el.className = 'tio dots'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'tio-h');
@@ -828,16 +836,17 @@ async function shareAudio(id) {
   } else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); toast('Áudio baixado'); }
 }
 function feedbackDialog() {
-  let kind = 'melhoria', pend = null, rec = null, dict = null, timer = null, prevUrl = '';
+  let kind = 'melhoria', pend = null, rec = null, timer = null, prevUrl = '';
   const d = openDlg(`<form id="ff2"><h2>Erros e melhorias</h2><p class="muted" style="margin:4px 0 0;font-size:13px">Escreva do seu jeito. Se for mais fácil, fale.</p>
     <div class="tabs" role="tablist" style="margin:16px 0 4px">${['erro', 'melhoria'].map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === kind}">${FB_KINDS[k]}</button>`).join('')}</div>
     <label for="fbt">O que aconteceu, ou o que você gostaria que fosse diferente?</label><textarea id="fbt" maxlength="1500" style="min-height:120px"></textarea>
-    <div class="fbtools"><button type="button" class="btn ghost sm" id="fbrec">${IC.mic} Gravar áudio</button>${SpeechRec ? `<button type="button" class="btn ghost sm" id="fbdict">${IC.mic} Ditar (voz vira texto)</button>` : ''}</div>
+    ${voiceBarHTML()}
+    <div class="fbtools"><button type="button" class="btn ghost sm" id="fbrec">${IC.mic} Gravar áudio para o titio ouvir</button></div>
     <div class="fbstat" id="fbstat" role="status" aria-live="polite"></div><div id="fbaud"></div>
-    ${SpeechRec ? '<p class="pc" style="margin:8px 0 0">Ditar usa o serviço de voz do navegador e precisa de internet.</p>' : '<p class="pc" style="margin:8px 0 0">Para transformar voz em texto aqui, toque no microfone do teclado do celular.</p>'}
     <div class="actions"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" id="cx">Cancelar</button></div></form>`);
   const stat = t => { $('#fbstat', d).textContent = t; };
-  const lock = on => { $('#fbrec', d).disabled = on === 'dict'; if ($('#fbdict', d)) $('#fbdict', d).disabled = on === 'rec'; };
+  const voice = attachVoice(d, $('#fbt', d), on => { $('#fbrec', d).disabled = on; });
+  const lock = on => { d.querySelector('[data-v=talk]').disabled = on === 'rec'; };
   d.querySelectorAll('[data-k]').forEach(t => t.onclick = () => { kind = t.dataset.k; d.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-selected', x === t)); });
   const showAudio = () => {
     if (prevUrl) URL.revokeObjectURL(prevUrl);
@@ -846,8 +855,7 @@ function feedbackDialog() {
     $('#fbaud', d).innerHTML = `<audio controls src="${prevUrl}"></audio><button class="link" type="button" id="fbrm">remover áudio</button>`;
     $('#fbrm', d).onclick = () => { pend = null; showAudio(); stat(''); };
   };
-  const stopAll = () => { try { rec && rec.stop(); } catch {} try { dict && dict.stop(); } catch {} clearInterval(timer); };
-  // gravar áudio
+  const stopAll = () => { try { rec && rec.stop(); } catch {} voice.stop(); clearInterval(timer); };
   $('#fbrec', d).onclick = async () => {
     if (rec) { rec.stop(); return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') { toast('Este navegador não consegue gravar áudio'); return; }
@@ -857,7 +865,7 @@ function feedbackDialog() {
     mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     mr.onstop = () => {
       stream.getTracks().forEach(t => t.stop()); clearInterval(timer); rec = null; lock(null);
-      $('#fbrec', d).innerHTML = `${IC.mic} Gravar áudio`;
+      $('#fbrec', d).innerHTML = `${IC.mic} Gravar áudio para o titio ouvir`;
       const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
       if (chunks.length) { pend = { blob: new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' }), secs }; showAudio(); stat(`Áudio gravado (${fmtSecs(secs)}).`); } else stat('Não consegui gravar. Tente de novo.');
     };
@@ -865,19 +873,7 @@ function feedbackDialog() {
     mr.start(); lock('rec'); $('#fbrec', d).innerHTML = '<span class="recdot" aria-hidden="true"></span> Parar gravação';
     const tick = () => { const s = Math.round((Date.now() - t0) / 1000); stat(`Gravando… ${fmtSecs(s)}`); if (s >= 180) rec && rec.stop(); }; tick(); timer = setInterval(tick, 500);
   };
-  // ditar (voz vira texto)
-  if (SpeechRec && $('#fbdict', d)) $('#fbdict', d).onclick = () => {
-    if (dict) { dict.stop(); return; }
-    const r = new SpeechRec(), ta = $('#fbt', d); r.lang = 'pt-BR'; r.continuous = true; r.interimResults = true;
-    const base = ta.value; let fin = '';
-    r.onresult = e => { let live = ''; for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else live += t; } ta.value = (base && !/\s$/.test(base) ? base + ' ' : base) + (fin + live).trim(); };
-    r.onerror = e => { const m = { 'not-allowed': 'Permita o microfone para ditar', 'service-not-allowed': 'O ditado não está liberado neste aparelho. Use o microfone do teclado', 'no-speech': 'Não ouvi nada. Tente de novo', network: 'O ditado precisa de internet' }[e.error]; toast(m || 'Não consegui ditar. Use o microfone do teclado'); };
-    r.onend = () => { dict = null; lock(null); $('#fbdict', d).innerHTML = `${IC.mic} Ditar (voz vira texto)`; stat(''); };
-    try { r.start(); } catch { toast('Não consegui ditar'); return; }
-    dict = r; lock('dict'); $('#fbdict', d).innerHTML = '<span class="recdot" aria-hidden="true"></span> Parar ditado'; stat('Pode falar…');
-  };
-  const cleanup = () => { stopAll(); if (prevUrl) URL.revokeObjectURL(prevUrl); };
-  d.addEventListener('close', cleanup, { once: true });
+  d.addEventListener('close', () => { stopAll(); if (prevUrl) URL.revokeObjectURL(prevUrl); }, { once: true });
   $('#cx', d).onclick = closeDlg; $('#fbt', d).focus();
   $('#ff2', d).onsubmit = async e => {
     e.preventDefault(); stopAll();
@@ -887,6 +883,120 @@ function feedbackDialog() {
     if (pend) { try { await audioPut(entry.id, pend.blob); entry.audio = { mime: pend.blob.type, secs: pend.secs }; } catch { toast('Não consegui guardar o áudio neste aparelho'); } }
     db.feedback.push(entry); save(); closeDlg(); render(); toast('Anotado ✿');
   };
+}
+
+/* ---------- voz: falar em vez de digitar, e organizar o texto ---------- */
+// Organizador de texto falado (regras, sem IA): tira "ééé", "né", repetições, pontua, separa frases e parágrafos.
+function organizeText(raw) {
+  let t = ' ' + String(raw || '').replace(/\r/g, '') + ' ';
+  const W = "[\\p{L}\\p{N}'’-]", NB = '(?<![\\p{L}\\p{N}])', NA = '(?![\\p{L}\\p{N}])';
+  const rep = (re, s) => { t = t.replace(re, s); };
+  // pontuação falada
+  rep(/\s+ponto de interrogação/giu, '? '); rep(/\s+ponto de exclamação/giu, '! '); rep(/\s+ponto final/giu, '. ');
+  rep(/\s+ponto e vírgula/giu, '; '); rep(/\s+dois pontos/giu, ': '); rep(/\s+reticências/giu, '… ');
+  rep(/\s*vírgula(?![\p{L}])/giu, ', '); rep(/\s*(?:novo parágrafo|nova linha|próximo parágrafo)/giu, '\n\n');
+  rep(/\s+(?:abre|abrir) aspas\s+/giu, ' “'); rep(/\s+(?:fecha|fechar) aspas/giu, '” ');
+  // hesitações
+  rep(new RegExp(NB + '(?:éé+|eh+|hum+|hm+|uhm+|ãh+|ahn+|aham|né)' + NA, 'giu'), ' ');
+  // repetições: frases de 2 a 4 palavras e palavras soltas ("eu acho que eu acho que" -> "eu acho que")
+  rep(new RegExp(NB + '((?:' + W + '+\\s+){1,3}' + W + '+)(?:[\\s,]+\\1)+' + '(?!' + W + ')', 'giu'), '$1');
+  const EMPH = new Set(['muito', 'bem', 'mais', 'pouco', 'já', 'tão', 'sim', 'não', 'nunca', 'sempre', 'quase']);
+  rep(new RegExp(NB + '(' + W + '+)((?:[\\s,]+\\1)+)' + '(?!' + W + ')', 'giu'), (m, w, rest) => (EMPH.has(w.toLowerCase()) && rest.trim().split(/[\s,]+/).length === 1) ? m : w);
+  // espaços e pontuação
+  rep(/[ \t]+/g, ' '); rep(/ ?\n ?/g, '\n'); rep(/\n{3,}/g, '\n\n');
+  rep(/[,;:]+\s*([.!?…])/g, '$1'); rep(/\s+([,.;:!?…])/g, '$1'); rep(/([,;:])(?:\s*[,;:])+/g, '$1');
+  rep(/([.!?…])\s*[,;:]+/g, '$1'); rep(/([,;:.!?…])(?=[\p{L}\p{N}“"])/gu, '$1 '); rep(/(^|\n)\s*[,;:.]+\s*/g, '$1');
+  t = t.trim();
+  if (!t) return '';
+  // quebra frases muito longas antes de "mas", "porém", "então", "depois", "daí", "só que"
+  const BREAK = new Set(['mas', 'porém', 'então', 'depois', 'daí', 'aí']);
+  t = t.split('\n').map(par => {
+    const words = par.split(' '), out = []; let n = 0;
+    words.forEach((w, i) => {
+      const low = w.toLowerCase().replace(/[^\p{L}]/gu, '');
+      if (n >= 16 && (BREAK.has(low) || (low === 'só' && /^que/i.test(words[i + 1] || ''))) && out.length) { out[out.length - 1] = out[out.length - 1].replace(/[,;:]$/, '') + (/[.!?…”]$/.test(out[out.length - 1]) ? '' : '.'); n = 0; }
+      out.push(w); n++; if (/[.!?…]$/.test(w)) n = 0;
+    });
+    return out.join(' ');
+  }).join('\n');
+  // parágrafos: se não houver, agrupa de 3 em 3 frases
+  if (!t.includes('\n')) {
+    const sents = t.split(/(?<=[.!?…])\s+/);
+    if (sents.length > 4) { const g = []; for (let i = 0; i < sents.length; i += 3) g.push(sents.slice(i, i + 3).join(' ')); t = g.join('\n\n'); }
+  } else t = t.replace(/\n+/g, '\n\n');
+  // maiúsculas no começo e depois de ponto; ponto final em cada parágrafo
+  t = t.split('\n\n').map(p => {
+    p = p.replace(/(^|[.!?…]\s+)([\p{Ll}])/gu, (m, a, c) => a + c.toUpperCase());
+    return p && !/[.!?…”"]$/.test(p) ? p + '.' : p;
+  }).join('\n\n');
+  return t;
+}
+function voiceBarHTML(opts = {}) {
+  return `${opts.noTalk ? '' : `<div class="voicebar"><button type="button" class="btn vtalk" data-v="talk">${IC.mic} <span>Falar</span></button></div>`}
+    <div class="voicebar" style="margin-top:8px"><button type="button" class="btn ghost sm" data-v="fix">Organizar texto</button><button type="button" class="link" data-v="undo" hidden>Desfazer</button></div>
+    <div class="vstat" data-v="stat" role="status" aria-live="polite"></div>
+    <p class="vhelp">${SpeechRec ? 'Toque em <b>Falar</b> e conte com as suas palavras. Para pontuar, diga <i>vírgula</i>, <i>ponto final</i> ou <i>novo parágrafo</i>. Ao parar, o texto é organizado sozinho.' : 'Para falar em vez de digitar, toque no <b>microfone do teclado</b> do celular. Depois toque em <b>Organizar texto</b>.'}</p>`;
+}
+// liga o ditado + organização a um campo de texto dentro de "root" (um diálogo)
+function attachVoice(root, ta, onState) {
+  const q = s => root.querySelector(`[data-v="${s}"]`), big = q('talk') && q('talk').classList.contains('micbtn');
+  let r = null, orig = null, base = '';
+  const stat = t => { q('stat').textContent = t; };
+  const setTalk = on => {
+    const b = q('talk'); b.classList.toggle('on', on);
+    if (big) { const l = root.querySelector('[data-v="label"]'); if (l) l.textContent = on ? 'Ouvindo… toque para parar' : (SpeechRec ? 'Toque no microfone e fale' : 'Use o microfone do teclado'); }
+    else b.innerHTML = on ? '<span class="recdot" aria-hidden="true"></span> <span>Parar</span>' : `${IC.mic} <span>Falar</span>`;
+  };
+  const fix = auto => {
+    const before = ta.value, after = organizeText(before);
+    if (after === before) { if (!auto) toast('O texto já está organizado'); return; }
+    orig = before; ta.value = after; q('undo').hidden = false;
+    stat(auto ? 'Organizei o texto para você. Se preferir como você falou, toque em Desfazer.' : 'Texto organizado.');
+  };
+  q('fix').onclick = () => fix(false);
+  q('undo').onclick = () => { if (orig != null) { ta.value = orig; orig = null; q('undo').hidden = true; stat('Voltou ao texto original.'); } };
+  if (q('talk')) q('talk').onclick = () => {
+    if (r) { r.stop(); return; }
+    if (!SpeechRec) { ta.focus(); toast('Toque no microfone do teclado e fale'); stat('Seu navegador não ouve direto. Use o microfone do teclado e depois toque em Organizar texto.'); return; }
+    const rec = new SpeechRec(); rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;
+    base = ta.value; orig = null; q('undo').hidden = true; let fin = '';
+    rec.onresult = e => { let live = ''; for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else live += t; } ta.value = (base && !/\s$/.test(base) ? base + ' ' : base) + (fin + live).trim(); };
+    rec.onerror = e => { const m = { 'not-allowed': 'Permita o microfone para falar', 'service-not-allowed': 'A voz não está liberada neste aparelho. Use o microfone do teclado', 'no-speech': 'Não ouvi nada. Tente de novo', network: 'Falar precisa de internet' }[e.error]; toast(m || 'Não consegui ouvir. Use o microfone do teclado'); };
+    rec.onend = () => { r = null; setTalk(false); if (onState) onState(false); if (ta.value.trim() !== base.trim()) fix(true); else stat(''); };
+    try { rec.start(); } catch { toast('Não consegui ouvir agora'); return; }
+    r = rec; setTalk(true); if (onState) onState(true); stat('Estou ouvindo… pode falar');
+  };
+  (root.closest && root.closest('dialog') || root).addEventListener('close', () => { try { r && r.stop(); } catch {} }, { once: true });
+  return { start: () => q('talk') && q('talk').click(), stop: () => { try { r && r.stop(); } catch {} }, listening: () => !!r };
+}
+// "Falar sobre o livro": diálogo com microfone grande, texto editável e salvar no histórico ou na resenha
+function voiceNoteDialog(id, opts = {}) {
+  const b = getBook(id); if (!b) return;
+  const d = openDlg(`<form id="vf"><h2>Falar sobre o livro</h2><p class="muted" style="margin:2px 0 0;font-size:15px"><b>${esc(b.title)}</b></p>
+    <div class="bigmic"><button type="button" class="micbtn" data-v="talk" aria-label="Tocar para falar ou parar">${IC.micBig}</button><div class="miclabel" data-v="label">${SpeechRec ? 'Toque no microfone e fale' : 'Use o microfone do teclado'}</div></div>
+    <label for="vt">Sua anotação (você pode editar)</label><textarea id="vt" style="min-height:150px" placeholder="O que você achou, sentiu ou pensou…"></textarea>
+    ${voiceBarHTML({ noTalk: true })}
+    <div class="two"><div><label for="vp">Página (opcional)</label><input id="vp" type="number" min="0" inputmode="numeric" placeholder="${lastPage(b) || ''}"></div><div></div></div>
+    <div class="actions"><button class="btn" type="submit">Salvar no histórico</button>${b.status === 'read' ? '<button class="btn ghost" type="button" id="vrev">Colocar na resenha</button>' : ''}<button class="btn ghost" type="button" id="cx">Cancelar</button></div></form>`);
+  const ta = $('#vt', d), voice = attachVoice(d, ta);
+  $('#cx', d).onclick = closeDlg;
+  const text = () => { voice.stop(); return ta.value.trim(); };
+  if (b.status === 'read') $('#vrev', d).onclick = () => { const t = text(); if (!t) { toast('Fale ou escreva alguma coisa antes'); return; } b.review = (b.review ? b.review + '\n\n' : '') + t; save(); closeDlg(); render(); toast('Colocado na resenha ✿'); };
+  $('#vf', d).onsubmit = e => {
+    e.preventDefault(); const t = text(); if (!t) { toast('Fale ou escreva alguma coisa antes'); return; }
+    if (b.status === 'want') { b.status = 'reading'; b.startedAt = b.startedAt || today(); }
+    b.log = b.log || []; b.log.push({ id: uid(), date: today(), ts: Date.now(), page: Number($('#vp', d).value) || 0, note: t });
+    save(); closeDlg(); if (location.hash !== '#/livro/' + id) location.hash = '#/livro/' + id; else render(); toast('Salvo no histórico ✿');
+  };
+  if (opts.auto && SpeechRec) setTimeout(() => { if (d.open && !voice.listening()) voice.start(); }, 350);
+}
+function pickVoiceBook() {
+  const reading = db.books.filter(b => b.status === 'reading'), pool = reading.length ? reading : db.books.filter(b => b.status !== 'want');
+  if (!pool.length) { toast('Primeiro adicione um livro que você está lendo'); return; }
+  if (pool.length === 1) { voiceNoteDialog(pool[0].id, { auto: true }); return; }
+  const d = openDlg(`<h2>Sobre qual livro?</h2><p class="muted" style="margin:2px 0 14px;font-size:14px">Escolha e já pode falar.</p><div class="stack" style="gap:10px">${pool.map(b => `<button type="button" class="pickbook" data-id="${b.id}">${cover(b, 'xs')}<span><b>${esc(b.title)}</b><i>${esc(b.author)}</i></span></button>`).join('')}</div><div class="actions"><button class="btn ghost" type="button" id="cx">Cancelar</button></div>`);
+  $('#cx', d).onclick = closeDlg;
+  d.querySelectorAll('.pickbook').forEach(x => x.onclick = () => { closeDlg(); voiceNoteDialog(x.dataset.id, { auto: true }); });
 }
 
 /* ---------- confirmação própria (substitui confirm()) ---------- */
@@ -974,6 +1084,8 @@ function bind() {
   app.querySelectorAll('[data-delfb]').forEach(b => b.onclick = async () => { if (!await askConfirm('Apagar esta anotação?', 'Apagar')) return; const f = db.feedback.find(x => x.id === b.dataset.delfb); if (f && f.audio) audioDel(f.id).catch(() => {}); db.feedback = db.feedback.filter(x => x.id !== b.dataset.delfb); save(); render(); });
   app.querySelectorAll('[data-shareaud]').forEach(b => b.onclick = () => shareAudio(b.dataset.shareaud));
   loadAudios(app);
+  app.querySelectorAll('[data-voice]').forEach(x => x.onclick = () => voiceNoteDialog(x.dataset.voice, { auto: true }));
+  on('#voicehome', pickVoiceBook);
   on('#exp', exportDialog);
   on('#imp', importDialog);
   const lf = $('#logf', app);

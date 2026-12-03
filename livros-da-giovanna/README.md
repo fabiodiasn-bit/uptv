@@ -1,6 +1,6 @@
 # Livros da Giovanna
 
-Diário de leituras **privado** (com livros animados e um espaço para reportar erros e melhorias, por texto, áudio ou ditado): estante em carrosséis, histórico de leitura, resenhas com nota de 0 a 5 estrelas (com meia estrela), publicações, jornal editável e perfil com foto. Tudo fica salvo no aparelho, sem conta e sem servidor.
+Diário de leituras **privado** (com livros animados, voz para falar em vez de digitar e organizar o texto, e um espaço para reportar erros e melhorias): estante em carrosséis, histórico de leitura, resenhas com nota de 0 a 5 estrelas (com meia estrela), publicações, jornal editável e perfil com foto. Tudo fica salvo no aparelho, sem conta e sem servidor.
 
 ## Rodar
 ```bash
@@ -25,6 +25,13 @@ Para publicar uma versão nova para quem já instalou, troque o `VERSION` em `sw
 
 ## Capas
 O app busca a capa de cada livro na internet (Google Livros e, se não achar, Open Library) e guarda uma cópia reduzida no próprio aparelho, então elas continuam aparecendo sem internet. Dá para enviar uma capa própria em **Editar livro → Enviar capa**. Os 3 livros de exemplo têm uma capa ilustrada de reserva.
+
+## Falar em vez de digitar
+- **Estante:** a faixa roxa "Fale em vez de digitar" e o botão **Falar** em cada livro "Lendo agora". Também no **+** e na página do livro.
+- O app ouve (reconhecimento de voz do navegador, em português), escreve e **organiza o texto sozinho**: tira "ééé", "né" e palavras repetidas, pontua, separa frases e parágrafos. Dá para **Desfazer**.
+- Pontuação falada: *vírgula*, *ponto final*, *ponto de interrogação*, *ponto de exclamação*, *novo parágrafo*.
+- A organização é por regras, não por inteligência artificial: ela não entende o contexto nem reescreve o sentido.
+- Sem reconhecimento de voz no aparelho (por exemplo, app instalado no iPhone), o app orienta a usar o microfone do teclado e ainda organiza o texto.
 
 ## Privacidade
 - Os dados ficam no `localStorage` do navegador. Use **Perfil → Seus dados → Exportar backup** de tempos em tempos (ou para levar tudo a outro aparelho).

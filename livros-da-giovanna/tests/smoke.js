@@ -47,15 +47,30 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
 
   // erros e melhorias: ditar, gravar áudio, salvar e apagar
   await p.goto(URL + '#/perfil'); await p.click('#fbadd'); await p.click('[data-k=erro]');
-  await p.click('#fbdict'); await p.waitForTimeout(400); await p.click('#fbdict');
-  ok((await p.inputValue('#fbt')) === 'texto ditado', 'ditado transforma voz em texto');
+  await p.click('#dlg [data-v=talk]'); await p.waitForTimeout(400); await p.click('#dlg [data-v=talk]'); await p.waitForTimeout(300);
+  ok((await p.inputValue('#fbt')) === 'Texto ditado.', 'ditado transforma voz em texto organizado');
   await p.click('#fbrec'); await p.waitForTimeout(1200); await p.click('#fbrec'); await p.waitForTimeout(500);
   ok(await p.locator('#fbaud audio').count() === 1, 'grava áudio e mostra prévia');
   await p.click('#ff2 button[type=submit]'); await p.waitForTimeout(700);
-  ok((await S()).feedback.some(x => x.text === 'texto ditado' && x.audio), 'salva a anotação com áudio');
+  ok((await S()).feedback.some(x => x.text === 'Texto ditado.' && x.audio), 'salva a anotação com áudio');
   ok(await p.locator('audio[data-aud]').count() === 1, 'áudio aparece na lista');
   await p.locator('[data-delfb]').first().click(); await p.click('#ask button[value=ok]'); await p.waitForTimeout(500);
   ok((await S()).feedback.length === 0, 'apagar anotação');
+
+  // voz nos livros: faixa na estante, falar sobre o livro e salvar no histórico
+  await p.goto(URL + '#/estante'); await p.waitForTimeout(400);
+  ok(await p.locator('.voicehome').isVisible() && await p.locator('.vmini').count() >= 1, 'comandos de voz à vista na estante');
+  await p.click('#voicehome'); await p.locator('.pickbook').first().click(); await p.waitForTimeout(900);
+  ok(await p.locator('.micbtn').isVisible(), 'abre o diálogo com microfone grande');
+  await p.click('.micbtn'); await p.waitForTimeout(300); // (já estava ouvindo: para)
+  if ((await p.inputValue('#vt')) === '') { await p.click('.micbtn'); await p.waitForTimeout(400); await p.click('.micbtn'); await p.waitForTimeout(300); }
+  ok((await p.inputValue('#vt')) === 'Texto ditado.', 'falar sobre o livro: texto organizado');
+  await p.fill('#vp', '77'); await p.click('#vf button[type=submit]'); await p.waitForTimeout(400);
+  ok((await p.locator('.log .n').first().textContent()).includes('Texto ditado.'), 'falado vai para o histórico do livro');
+  const org = x => p.evaluate(v => organizeText(v), x);
+  ok((await org('ééé eu eu eu gostei muito do livro vírgula né ponto final')) === 'Eu gostei muito do livro.', 'organizador: hesitações, repetições e pontuação falada');
+  ok((await org('eu acho que eu acho que a história é boa')) === 'Eu acho que a história é boa.', 'organizador: frases repetidas');
+  ok((await org('gostei novo parágrafo o final foi triste')) === 'Gostei.\n\nO final foi triste.', 'organizador: novo parágrafo');
 
   // animação de entrada dos livros
   await p.evaluate(() => { location.hash = '#/perfil'; }); await p.evaluate(() => { location.hash = '#/estante'; }); await p.waitForTimeout(100);
