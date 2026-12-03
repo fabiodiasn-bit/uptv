@@ -603,3 +603,42 @@ html,body{overflow-x:hidden}
 .brand{font-family:Fredoka,Inter,system-ui,sans-serif;font-weight:600;font-size:21px;letter-spacing:.01em;color:#3a1d85;gap:10px}
 .logo-img{display:block;width:36px;height:36px;flex:none;filter:drop-shadow(0 3px 4px rgba(58,29,133,.3))}
 @media (max-width:400px){.brand{font-size:18px;gap:8px}.logo-img{width:32px;height:32px}}
+
+
+/* ===== mensagem de boas-vindas ===== */
+.tio{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:16px;overflow:hidden;animation:tioin .5s ease both}
+.tio.bye{animation:tioout .35s ease both}
+@keyframes tioin{from{opacity:0}to{opacity:1}}@keyframes tioout{to{opacity:0}}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.confetti i{position:absolute;top:-8vh;font-style:normal;opacity:.9;animation:fall linear infinite}
+@keyframes fall{0%{transform:translate(0,-10vh) rotate(0)}50%{transform:translate(24px,55vh) rotate(180deg)}100%{transform:translate(-18px,112vh) rotate(360deg)}}
+.tio-card{position:relative;width:min(520px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden;background:var(--noise),var(--paper);border-radius:6px;padding:0;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.55);outline:2px dashed var(--kraft-d);outline-offset:-10px}
+.tio-logo{display:block;margin:0 auto 6px;animation:bounce 1.6s ease-in-out infinite;filter:drop-shadow(0 6px 8px rgba(58,29,133,.35))}
+@keyframes bounce{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-10px) rotate(3deg)}}
+.tio-card h1{font-family:Fredoka,Inter,sans-serif;font-weight:600;font-size:40px;line-height:1.05;color:#3a1d85;margin:6px 0 14px;animation:pop .7s cubic-bezier(.2,1.4,.4,1) .2s both}
+@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.tio-p{font-size:16px;line-height:1.6;margin:0 0 14px;text-align:left;opacity:0;animation:up .8s ease forwards}
+.tio-p b{color:#3a1d85}
+.tio-sign{font:600 30px/1.1 Fredoka,Inter,sans-serif;color:var(--brown);margin:22px 0 18px;opacity:0;animation:up .9s ease forwards}
+.tio-go{opacity:0;animation:up .6s ease forwards;min-width:160px}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.tio.all .tio-p,.tio.all .tio-sign,.tio.all .tio-go{animation:none;opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.tio-p,.tio-sign,.tio-go{animation:none!important;opacity:1!important}.confetti{display:none}.tio-logo{animation:none!important}}
+
+/* ===== opiniões e erros ===== */
+.fblist{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px;max-height:340px;overflow:auto}
+.fblist li{border-top:1.5px dashed var(--tan);padding-top:10px}
+.fblist p{margin:6px 0 0;font-size:14px;white-space:pre-wrap;word-break:break-word}
+.fbh{display:flex;align-items:center;gap:10px}
+.fbh .chip{margin:0}
+.fbh .x{margin-left:auto;background:none;border:0;color:var(--muted);cursor:pointer;min-width:32px;min-height:32px;font-size:14px}
+.tio-body{overflow:auto;padding:36px 26px 6px;flex:1;min-height:0}
+.tio-foot{padding:12px 26px 22px;background:var(--paper);box-shadow:0 -12px 14px -10px rgba(61,38,24,.18);flex:none}
+@media (max-height:900px){
+  .tio-body{padding:30px 22px 4px}
+  .tio-logo{width:72px;height:72px}
+  .tio-card h1{font-size:34px;margin:4px 0 10px}
+  .tio-p{font-size:15px;line-height:1.5;margin-bottom:10px}
+  .tio-sign{font-size:26px;margin:14px 0 8px}
+  .tio-foot{padding:10px 22px 18px}
+}

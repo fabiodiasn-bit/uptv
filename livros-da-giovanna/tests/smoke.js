@@ -15,7 +15,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
   await p.route('**/openlibrary.org/**', r => r.abort());
   const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('leituras:v1')));
 
-  await p.goto(URL); await p.waitForTimeout(400); await p.keyboard.press('Escape'); await p.waitForTimeout(3500);
+  await p.goto(URL); await p.waitForTimeout(500);
+  ok(await p.locator('#tio h1').textContent() === 'Parabéns, Giovanna!', 'mensagem de boas-vindas na primeira vez');
+  await p.click('.tio-card h1'); await p.click('.tio-go'); await p.waitForTimeout(600);
+  ok(await p.locator('#dlg[open] #wf').count() === 1, 'depois da mensagem vem o cadastro de nome e foto');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(3000);
   ok(await p.locator('.yearbar').count() === 1, 'abre direto na estante');
   ok(await p.locator('.tabin a, .tabin .plus').count() === 3, 'menu com 3 botões');
   ok((await S()).books.filter(x => x.cover && x.cover.startsWith('data:image/jpeg')).length === 11, 'capas da internet baixadas e guardadas');
@@ -38,6 +42,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
   await p.click('.mh-wrap'); await p.fill('#nt', 'JORNAL TESTE'); await p.click('#nf button[type=submit]'); await p.waitForTimeout(300);
   ok((await p.locator('.mh-top span').first().textContent()) === 'JORNAL TESTE', 'jornal editável');
 
+  // opiniões e erros
+  await p.goto(URL + '#/perfil'); await p.click('#fbadd'); await p.fill('#fbt', 'Teste de opinião'); await p.click('#ff2 button[type=submit]'); await p.waitForTimeout(300);
+  ok((await S()).feedback.some(x => x.text === 'Teste de opinião'), 'anotar opinião');
+  ok((await p.evaluate(() => feedbackText())).includes('Teste de opinião'), 'texto de envio inclui a opinião');
+
   // PIN
   await p.goto(URL + '#/perfil'); await p.click('#editp'); await p.fill('#pp', '2468'); await p.click('#pf button[type=submit]'); await p.waitForTimeout(400);
   await p.reload(); await p.waitForTimeout(400);
@@ -46,6 +55,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
   ok((await p.locator('#lerr').textContent()) === 'PIN incorreto', 'PIN errado é recusado');
   await p.fill('#lpin', '2468'); await p.click('#lf button'); await p.waitForTimeout(400);
   ok(await p.locator('#lock').count() === 0, 'PIN certo desbloqueia');
+  ok(await p.locator('#tio').count() === 0, 'mensagem não repete na segunda vez');
 
   // backup e remoção de exemplos
   await p.goto(URL + '#/perfil'); await p.click('#exp'); const json = await p.inputValue('#bk'); await p.click('#cx');
