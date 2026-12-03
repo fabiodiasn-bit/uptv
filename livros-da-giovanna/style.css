@@ -763,3 +763,17 @@ details.acc[open] summary{border-bottom:2px dashed var(--tan)}
 .hint{font-size:12px;line-height:1.45;color:var(--muted);margin:10px 0 0}
 details.acc summary span{white-space:nowrap}
 details.acc[open] summary small{display:none}
+
+
+/* ===== selinho de "já lido" na capa ===== */
+.seal{position:absolute;top:6px;right:6px;width:22px;height:22px;z-index:4;isolation:isolate;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));pointer-events:none}
+.seal::before{content:"";position:absolute;inset:-17%;background:var(--lace) center/100% 100% no-repeat;z-index:-1}
+.seal svg{display:block;width:100%;height:100%}
+.cover.xs .seal{top:3px;right:3px;width:14px;height:14px}
+.cover.sm .seal{top:4px;right:4px;width:16px;height:16px}
+.cover.lg .seal{top:12px;right:12px;width:38px;height:38px}
+.cover.xl .seal{top:14px;right:14px;width:46px;height:46px}
+.t3 .cover .seal{top:5px;right:5px;width:20px;height:20px}
+.cover.isread:not(.has-img) b{padding-right:20px}
+.cover.isread.xs:not(.has-img) b{padding-right:8px}
+.cover.isread.lg:not(.has-img) b,.cover.isread.xl:not(.has-img) b{padding-right:52px}

@@ -108,6 +108,12 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
   ok(await p.evaluate(() => document.activeElement && document.activeElement.id) === 'vt', 'sem reconhecimento de voz: abre o teclado sozinho');
   await p.keyboard.press('Escape');
 
+  // selinho de "já lido" só nos livros lidos
+  await p.goto(URL + '#/estante'); await p.waitForTimeout(500);
+  const lidos = await p.locator('section:has(h2:has-text("Lidos em")) .slide').count();
+  ok(lidos > 0 && await p.locator('section:has(h2:has-text("Lidos em")) .seal').count() === lidos, 'selinho em todos os livros lidos');
+  ok(await p.locator('section:has(h2:has-text("Lendo agora")) .seal').count() === 0, 'sem selinho nos livros que ainda está lendo');
+
   // animação de entrada dos livros
   await p.evaluate(() => { location.hash = '#/perfil'; }); await p.evaluate(() => { location.hash = '#/estante'; }); await p.waitForTimeout(100);
   ok(await p.locator('#app.enter').count() === 1 && (await p.locator('.slide').first().evaluate(e => getComputedStyle(e).animationName)) === 'bookIn', 'livros entram animados');

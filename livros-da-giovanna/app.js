@@ -365,9 +365,10 @@ const stampText = () => (db.news.stamp || '').trim() || 'sou um museu de tudo qu
 /* ---------- views ---------- */
 const hashN = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const PAL = [['#a8774f','#6a4429'],['#8b5cf0','#4b2a9e'],['#b08968','#6f4a30'],['#7c4dde','#2e175f'],['#9c7a5b','#5a3b27'],['#a07cf5','#6b3fd0']];
+const SEAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#6b3fd0"/><path d="M7 12.6l3.3 3.3L17.2 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const cover = (b, cls = '') => {
   const [x, y] = PAL[hashN(b.title) % PAL.length], src = b.cover || b.art;
-  return `<span class="cover ${cls} ${src ? 'has-img' : ''}" style="--a:${x};--c:${y}"><b>${esc(b.title)}</b><i>${esc(b.author)}</i>${src ? `<img src="${esc(src)}" ${b.cover && b.art ? `data-art="${esc(b.art)}"` : ''} alt="Capa de ${esc(b.title)}" loading="lazy" draggable="false" referrerpolicy="no-referrer" onerror="coverFail(this)">` : ''}</span>`;
+  return `<span class="cover ${cls} ${src ? 'has-img' : ''} ${b.status === 'read' ? 'isread' : ''}" style="--a:${x};--c:${y}"><b>${esc(b.title)}</b><i>${esc(b.author)}</i>${src ? `<img src="${esc(src)}" ${b.cover && b.art ? `data-art="${esc(b.art)}"` : ''} alt="Capa de ${esc(b.title)}" loading="lazy" draggable="false" referrerpolicy="no-referrer" onerror="coverFail(this)">` : ''}${b.status === 'read' ? `<span class="seal" title="Já lido" aria-hidden="true">${SEAL}</span>` : ''}</span>`;
 };
 function coverFail(img) { if (img.dataset.art && img.getAttribute('src') !== img.dataset.art) { img.src = img.dataset.art; } else { img.parentNode.classList.remove('has-img'); img.remove(); } }
 const STATUS = { want: 'Para ler', reading: 'Lendo', read: 'Lido' };
@@ -420,7 +421,7 @@ function ago(t) {
   return new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', ...(d > 300 ? { year: 'numeric' } : {}) }).replace('.', '');
 }
 const stamp = (text, cls = '') => `<div class="stamp ${cls}">${esc(text)}</div>`;
-const miniBook = b => `<button class="coverbtn mini" data-zoom="${b.id}" aria-label="Ampliar a capa de ${esc(b.title)}">${cover(b, 'xs')}</button>`;
+const miniBook = b => `<button class="coverbtn mini" data-zoom="${b.id}" aria-label="Ampliar a capa de ${esc(b.title)}${b.status === 'read' ? ' (já lido)' : ''}">${cover(b, 'xs')}</button>`;
 function feedItems() {
   const items = [];
   db.books.forEach(b => {
@@ -481,7 +482,7 @@ function savedView() {
 }
 
 const slide = (b, meta = '', rank = 0) => `<article class="slide">
-  <button class="coverbtn" data-zoom="${b.id}" aria-label="Ampliar a capa de ${esc(b.title)}">${rank ? `<span class="rank">${rank}</span>` : ''}${cover(b)}</button>
+  <button class="coverbtn" data-zoom="${b.id}" aria-label="Ampliar a capa de ${esc(b.title)}${b.status === 'read' ? ' (já lido)' : ''}">${rank ? `<span class="rank">${rank}</span>` : ''}${cover(b)}</button>
   <a class="st" href="#/livro/${b.id}">${esc(b.title)}</a><div class="sa">${esc(b.author)}</div>${meta}</article>`;
 
 function libraryView() {
