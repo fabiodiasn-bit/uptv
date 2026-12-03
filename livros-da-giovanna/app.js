@@ -364,7 +364,7 @@ function postCard(it) {
 
 function header() {
   const pin = !!db.profile.pin;
-  return `<header class="top"><a class="brand" href="#/estante"><span class="logo">✦</span>Livros da Giovanna</a>
+  return `<header class="top"><a class="brand" href="#/estante"><img class="logo-img" src="icons/logo-mark.svg" alt="" width="36" height="36">Livros da Giovanna</a>
     <div class="nav"><span class="privacy">${IC.lock} Privado</span><button class="iconbtn" id="lockbtn" aria-label="${pin ? 'Bloquear o app' : 'Definir um PIN'}" title="${pin ? 'Bloquear' : 'Definir PIN'}">${IC.lock}</button></div></header>`;
 }
 function navHTML(tab) {

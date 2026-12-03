@@ -1,3 +1,8 @@
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Fredoka;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/fredoka-latin-600-normal.woff2) format('woff2')}
 :root{
   --p50:#f6ecda; --p100:#e8defa; --p200:#d9c8f5; --p300:#c3a6fa; --p400:#a07cf5; --p500:#8b5cf0; --p600:#6b3fd0; --p700:#4b2a9e; --p800:#351d73; --p900:#241350;
   --cream:#f4ead8; --paper:#fbf5e8; --kraft:#cfae86; --kraft-d:#b58d63; --brown:#7b5036; --brown-d:#3d2618; --tan:#dccbb0;
@@ -23,7 +28,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* header */
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:26px}
 .brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:27px;font-weight:600;letter-spacing:.01em}
-.logo{width:30px;height:30px;border-radius:10px;background:var(--grad);display:grid;place-items:center;color:#fff;font-size:15px;box-shadow:0 4px 12px rgba(107,63,208,.35)}
 .nav{display:flex;align-items:center;gap:10px}
 .me{display:flex;align-items:center;gap:10px;padding:4px 14px 4px 4px;background:var(--card);border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--muted);transition:border-color .2s,box-shadow .2s}
 .me:hover{border-color:var(--p300);box-shadow:var(--shadow)}
@@ -236,7 +240,7 @@ h2{font-weight:700}
 @media (max-width:560px){.bookhead .coverbtn .cover.lg{width:140px}h1{font-size:28px}.year .y{font-size:44px}}
 @media (max-width:640px){.cover.xl{width:min(190px,50vw)}.cover.xl b{font-size:20px}.zoom.full .cover.xl{width:auto}}
 .brand,.btn{white-space:nowrap}
-@media (max-width:560px){.brand{font-size:16px;gap:8px}.logo{width:26px;height:26px;font-size:13px}.nav{gap:8px}.nav .btn.sm{padding:8px 12px}.top{gap:8px}}
+@media (max-width:560px){.brand{font-size:16px;gap:8px}.nav{gap:8px}.nav .btn.sm{padding:8px 12px}.top{gap:8px}}
 
 #ask{width:min(420px,calc(100vw - 24px))}
 #ask h2{font-size:20px;line-height:1.3}
@@ -305,15 +309,13 @@ body{background:var(--noise),radial-gradient(900px 500px at 90% -100px,#f8efdc,t
 .wrap{max-width:800px}
 
 /* renda (doily) em volta de ícones e avatares */
-.avatar,.logo,.slide .rank{position:relative;isolation:isolate;overflow:visible}
-.avatar::before,.logo::before,.slide .rank::before{content:"";position:absolute;inset:-15%;background:var(--lace) center/100% 100% no-repeat;z-index:-1;filter:drop-shadow(0 1px 1px rgba(61,38,24,.25))}
+.avatar,.slide .rank{position:relative;isolation:isolate;overflow:visible}
+.avatar::before,.slide .rank::before{content:"";position:absolute;inset:-15%;background:var(--lace) center/100% 100% no-repeat;z-index:-1;filter:drop-shadow(0 1px 1px rgba(61,38,24,.25))}
 .avatar img{border-radius:50%}
 .avatar.mascot svg{border-radius:50%}
 .avatar,.avatar.mascot{border:0;box-shadow:none}
 .avatar.lg,.avatar-btn .avatar{border:0}
 .me .avatar{width:34px;height:34px}
-.logo{border-radius:50%;width:32px;height:32px;background:linear-gradient(135deg,#8b5cf0,#4b2a9e);box-shadow:none;margin-right:6px}
-.logo::before{inset:-26%}
 .slide .rank::before{inset:-24%}
 .avatar-btn .cam{border-color:var(--paper)}
 .avatar:not(.mascot){background:linear-gradient(135deg,#a07cf5,#6b3fd0)}
@@ -437,7 +439,6 @@ html,body{overflow-x:hidden}
 .wrap{max-width:620px;padding:16px 14px 120px}
 .top{margin-bottom:14px}
 .brand{font-size:17px;gap:8px}
-.logo{width:28px;height:28px;font-size:13px}
 .nav{display:flex;align-items:center;gap:8px}
 .privacy{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brown);background:var(--paper);border:1.5px dashed var(--kraft-d);padding:5px 10px;border-radius:999px}
 .iconbtn{width:36px;height:36px;border-radius:50%;border:2px dashed var(--kraft-d);background:var(--paper);display:grid;place-items:center;cursor:pointer;color:var(--brown-d);transition:.2s}
@@ -597,3 +598,8 @@ html,body{overflow-x:hidden}
 .st{padding:3px 0}
 .cbtn{min-width:34px;min-height:34px}
 .tabin a,.tabin .plus{min-height:44px;justify-content:center}
+
+/* marca */
+.brand{font-family:Fredoka,Inter,system-ui,sans-serif;font-weight:600;font-size:21px;letter-spacing:.01em;color:#3a1d85;gap:10px}
+.logo-img{display:block;width:36px;height:36px;flex:none;filter:drop-shadow(0 3px 4px rgba(58,29,133,.3))}
+@media (max-width:400px){.brand{font-size:18px;gap:8px}.logo-img{width:32px;height:32px}}

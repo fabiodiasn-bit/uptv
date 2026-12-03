@@ -1,9 +1,9 @@
 // Service worker: deixa o app abrir sem internet e ser instalado no celular.
 // Para forçar a atualização dos arquivos em quem já instalou, troque o VERSION.
-const VERSION = 'livros-giovanna-v2';
+const VERSION = 'livros-giovanna-v3';
 const FONTS = 'livros-giovanna-fontes';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
-  'icons/favicon.svg', 'icons/favicon-32.png', 'icons/icon-192.png', 'icons/icon-512.png',
+  'icons/favicon.svg', 'icons/logo-mark.svg', 'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-500-normal.woff2', 'fonts/inter-latin-600-normal.woff2', 'fonts/inter-latin-700-normal.woff2', 'fonts/fredoka-latin-600-normal.woff2', 'icons/favicon-32.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'icons/maskable-192.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

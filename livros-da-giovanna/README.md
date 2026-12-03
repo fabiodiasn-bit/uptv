@@ -13,10 +13,10 @@ O app é um PWA: precisa estar publicado em **HTTPS** (veja "Publicar").
 - **iPhone (Safari):** abrir o endereço → botão Compartilhar → **Adicionar à Tela de Início**.
 - **Android (Chrome):** abrir o endereço → menu ⋮ → **Instalar app** (ou "Adicionar à tela inicial").
 
-O conjunto de ícones está em `icons/` (veja `icons/preview.png`). Depois da primeira abertura, o app funciona **sem internet**.
+A logomarca e o conjunto de ícones estão em `icons/` (veja `icons/preview.png`; o logo com o nome está em `icons/logo-horizontal.png`). Depois da primeira abertura, o app funciona **sem internet**.
 
 ## Publicar
-Basta hospedar estes arquivos, em qualquer hospedagem estática com HTTPS: `index.html`, `style.css`, `app.js`, `manifest.webmanifest`, `sw.js` e a pasta `icons/`.
+Basta hospedar estes arquivos, em qualquer hospedagem estática com HTTPS: `index.html`, `style.css`, `app.js`, `manifest.webmanifest`, `sw.js` e as pastas `icons/` e `fonts/`.
 - **Netlify / Cloudflare Pages / Vercel:** arrastar a pasta (ou o `.zip`) para o painel.
 - **GitHub Pages:** colocar os arquivos na raiz de um repositório próprio e ativar Pages.
 - Os caminhos são relativos, então funciona também dentro de uma subpasta.
@@ -29,16 +29,16 @@ O app busca a capa de cada livro na internet (Google Livros e, se não achar, Op
 ## Privacidade
 - Os dados ficam no `localStorage` do navegador. Use **Perfil → Seus dados → Exportar backup** de tempos em tempos (ou para levar tudo a outro aparelho).
 - O **PIN** (Perfil → Editar perfil) esconde o app ao abrir. Ele **não criptografa** os dados: quem usar o mesmo navegador consegue ver o armazenamento.
-- O app só se conecta à internet para buscar capas e baixar a fonte (Inter).
+- O app só se conecta à internet para buscar as capas dos livros. As fontes (Inter e Fredoka, licença OFL) já vêm junto, na pasta `fonts/`.
 
 ## Estrutura
 | Arquivo | Para quê |
 | --- | --- |
 | `index.html`, `style.css`, `app.js` | o app |
-| `manifest.webmanifest`, `sw.js`, `icons/` | instalação no celular e uso offline |
+| `manifest.webmanifest`, `sw.js`, `icons/`, `fonts/` | instalação no celular, logomarca, fontes e uso offline |
 | `server.js` | servidor local simples (`npm start`) |
 | `build.js` | gera `Livros-da-Giovanna.html` (`npm run build`) |
-| `tools/make-icons.js` | regenera os ícones (`npm run icons`, precisa do `playwright`) |
+| `tools/make-icons.js` | regenera a logomarca e os ícones (`npm run icons`, precisa do `playwright`) |
 | `tests/smoke.js` | teste automático opcional (precisa do `playwright`) |
 
 Depois de mudar `index.html`, `style.css` ou `app.js`, rode `npm run build` para atualizar o arquivo único.
