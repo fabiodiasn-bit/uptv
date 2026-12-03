@@ -1,6 +1,6 @@
 # Livros da Giovanna
 
-Diário de leituras **privado**: estante em carrosséis, histórico de leitura, resenhas com nota de 0 a 5 estrelas (com meia estrela), publicações, jornal editável e perfil com foto. Tudo fica salvo no aparelho, sem conta e sem servidor.
+Diário de leituras **privado** (com livros animados e um espaço para reportar erros e melhorias, por texto, áudio ou ditado): estante em carrosséis, histórico de leitura, resenhas com nota de 0 a 5 estrelas (com meia estrela), publicações, jornal editável e perfil com foto. Tudo fica salvo no aparelho, sem conta e sem servidor.
 
 ## Rodar
 ```bash
@@ -29,6 +29,7 @@ O app busca a capa de cada livro na internet (Google Livros e, se não achar, Op
 ## Privacidade
 - Os dados ficam no `localStorage` do navegador. Use **Perfil → Seus dados → Exportar backup** de tempos em tempos (ou para levar tudo a outro aparelho).
 - O **PIN** (Perfil → Editar perfil) esconde o app ao abrir. Ele **não criptografa** os dados: quem usar o mesmo navegador consegue ver o armazenamento.
+- Os **áudios** gravados em Erros e melhorias ficam só no aparelho (IndexedDB) e não entram no backup. O **ditado** usa o serviço de voz do navegador (precisa de internet e pode não existir em todo aparelho).
 - O app só se conecta à internet para buscar as capas dos livros. As fontes (Inter e Fredoka, licença OFL) já vêm junto, na pasta `fonts/`.
 
 ## Estrutura

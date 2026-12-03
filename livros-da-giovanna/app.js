@@ -12,8 +12,8 @@ let db = load();
 let year = new Date().getFullYear();
 
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.books)) return { profile: { name: '', bio: '', photo: '', favorites: [], ...d.profile }, books: d.books, seeded: !!d.seeded, posts: d.posts || [], social: d.social || {}, coverRetry: !!d.coverRetry, postsSeeded: !!d.postsSeeded, news: d.news || {} }; } catch {}
-  return { profile: { name: '', bio: '', photo: '', favorites: [] }, books: [], seeded: false, posts: [], social: {}, coverRetry: false, postsSeeded: false, news: {} };
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.books)) return { profile: { name: '', bio: '', photo: '', favorites: [], ...d.profile }, books: d.books, seeded: !!d.seeded, posts: d.posts || [], social: d.social || {}, coverRetry: !!d.coverRetry, postsSeeded: !!d.postsSeeded, news: d.news || {}, feedback: d.feedback || [] }; } catch {}
+  return { profile: { name: '', bio: '', photo: '', favorites: [] }, books: [], seeded: false, posts: [], social: {}, coverRetry: false, postsSeeded: false, news: {}, feedback: [] };
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { toast('Não foi possível salvar: armazenamento cheio.'); } }
 let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2400); }
@@ -299,7 +299,7 @@ const STATUS = { want: 'Para ler', reading: 'Lendo', read: 'Lido' };
 
 function carousel(items, render, label) {
   return `<div class="carousel" data-car><button class="cbtn prev" aria-label="Anterior">‹</button>
-    <div class="track" tabindex="0" role="list" aria-label="${esc(label)}">${items.map((it, i) => `<div class="item" role="listitem">${render(it, i)}</div>`).join('')}</div>
+    <div class="track" tabindex="0" role="list" aria-label="${esc(label)}">${items.map((it, i) => `<div class="item" role="listitem" style="--i:${Math.min(i, 10)}">${render(it, i)}</div>`).join('')}</div>
     <button class="cbtn next" aria-label="Próximo">›</button></div>`;
 }
 const metaRead = b => `<div class="smeta">${b.rating > 0 ? stars(b.rating) : '<span></span>'}<span>${fmtD(b.finishedAt)}</span></div>`;
@@ -329,6 +329,7 @@ const IC = {
   send: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>',
   lock: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   user: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6 8-6s7 1.5 8 6"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
 };
 
@@ -485,6 +486,7 @@ function profileView() {
     <div class="ptabs" role="tablist">${[['posts', 'Publicações'], ['saved', 'Salvos'], ['year', 'Ano a ano']].map(([k, l]) => `<button role="tab" data-ptab="${k}" aria-selected="${profTab === k}">${l}</button>`).join('')}</div>
     <div class="ptab">${tab}</div>
     ${installCard()}
+    ${feedbackCard()}
     <section class="sec"><h2 class="sh"><span>Seus dados</span></h2><div class="card">
       <p class="muted" style="margin:0;font-size:13px;max-width:52ch">Tudo fica salvo só neste aparelho e neste navegador. Exporte um backup de tempos em tempos, ou para levar seu perfil para outro aparelho.</p>
       <div class="actions" style="margin-top:16px"><button class="btn ghost sm" id="exp">Exportar backup</button><button class="btn ghost sm" id="imp">Importar backup</button>${db.books.some(b => b.sample) ? '<button class="btn danger sm" id="rmsamples">Remover livros de exemplo</button>' : ''}</div></div></section>
@@ -784,6 +786,109 @@ function startFlow() {
   if (preview || db.profile.tioMsg !== TIO_VERSION) showTio(next, preview); else next();
 }
 
+/* ---------- erros e melhorias (texto, áudio e ditado) ---------- */
+const APP_VERSION = '1.3.0';
+const FB_KINDS = { erro: 'Erro', melhoria: 'Melhoria' };
+// os áudios ficam no IndexedDB do aparelho (o localStorage é pequeno demais para isso)
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('lg-audio', 1); r.onupgradeneeded = () => r.result.createObjectStore('a'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const idbDo = async (mode, fn) => { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction('a', mode), rq = fn(t.objectStore('a')); t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error); }); };
+const audioPut = (id, blob) => idbDo('readwrite', s => s.put(blob, id));
+const audioGet = id => idbDo('readonly', s => s.get(id));
+const audioDel = id => idbDo('readwrite', s => s.delete(id));
+const fmtSecs = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let audioUrls = [];
+
+function feedbackText() {
+  const lines = db.feedback.slice().sort((a, b) => a.ts - b.ts).map(f => `• [${new Date(f.ts).toLocaleDateString('pt-BR')}] ${FB_KINDS[f.kind] || 'Nota'}: ${f.text || '(só áudio)'}${f.audio ? ` [áudio de ${fmtSecs(f.audio.secs)}]` : ''}`);
+  return `Erros e melhorias — Livros da Giovanna (v${APP_VERSION})\n\n${lines.join('\n') || '(nada anotado ainda)'}`;
+}
+function feedbackCard() {
+  const items = db.feedback.slice().sort((a, b) => b.ts - a.ts), hasAudio = items.some(f => f.audio);
+  return `<section class="sec"><h2 class="sh"><span>Erros e melhorias</span></h2><div class="card">
+    <p style="margin:0;font-size:14px">Achou um erro, ou teve uma ideia para o app ficar melhor? Escreva, grave um áudio ou dite, e mande para o titio.</p>
+    <div class="actions"><button class="btn sm" id="fbadd">Escrever ou gravar</button>${items.length ? '<button class="btn ghost sm" id="fbcopy">Copiar textos</button><button class="btn ghost sm" id="fbwa">Enviar no WhatsApp</button>' : ''}</div>
+    ${hasAudio ? '<p class="pc" style="margin:10px 0 0">O WhatsApp leva só o texto. Para mandar um áudio, use <b>Compartilhar áudio</b> na anotação.</p>' : ''}
+    ${items.length ? `<ul class="fblist">${items.map(f => `<li><div class="fbh"><span class="chip">${FB_KINDS[f.kind] || 'Nota'}</span><span class="pc">${ago(f.ts)}</span><button class="x" data-delfb="${f.id}" aria-label="Apagar anotação">✕</button></div>
+      ${f.text ? `<p>${esc(f.text)}</p>` : ''}${f.audio ? `<audio controls preload="none" data-aud="${f.id}"></audio><button class="link" data-shareaud="${f.id}" type="button">Compartilhar áudio (${fmtSecs(f.audio.secs)})</button>` : ''}</li>`).join('')}</ul>` : ''}</div></section>`;
+}
+function loadAudios(root) {
+  audioUrls.forEach(u => URL.revokeObjectURL(u)); audioUrls = [];
+  root.querySelectorAll('audio[data-aud]').forEach(el => audioGet(el.dataset.aud).then(blob => {
+    if (blob) { const u = URL.createObjectURL(blob); audioUrls.push(u); el.src = u; } else el.replaceWith(Object.assign(document.createElement('span'), { className: 'pc', textContent: 'O áudio não está neste aparelho.' }));
+  }).catch(() => {}));
+}
+async function shareAudio(id) {
+  const f = db.feedback.find(x => x.id === id), blob = await audioGet(id).catch(() => null);
+  if (!f || !blob) { toast('Não achei esse áudio'); return; }
+  const ext = /mp4|aac/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
+  const file = new File([blob], `audio-${new Date(f.ts).toISOString().slice(0, 10)}.${ext}`, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Áudio do app Livros da Giovanna' }); } catch (e) { if (e.name !== 'AbortError') toast('Não consegui compartilhar'); }
+  } else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); toast('Áudio baixado'); }
+}
+function feedbackDialog() {
+  let kind = 'melhoria', pend = null, rec = null, dict = null, timer = null, prevUrl = '';
+  const d = openDlg(`<form id="ff2"><h2>Erros e melhorias</h2><p class="muted" style="margin:4px 0 0;font-size:13px">Escreva do seu jeito. Se for mais fácil, fale.</p>
+    <div class="tabs" role="tablist" style="margin:16px 0 4px">${['erro', 'melhoria'].map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === kind}">${FB_KINDS[k]}</button>`).join('')}</div>
+    <label for="fbt">O que aconteceu, ou o que você gostaria que fosse diferente?</label><textarea id="fbt" maxlength="1500" style="min-height:120px"></textarea>
+    <div class="fbtools"><button type="button" class="btn ghost sm" id="fbrec">${IC.mic} Gravar áudio</button>${SpeechRec ? `<button type="button" class="btn ghost sm" id="fbdict">${IC.mic} Ditar (voz vira texto)</button>` : ''}</div>
+    <div class="fbstat" id="fbstat" role="status" aria-live="polite"></div><div id="fbaud"></div>
+    ${SpeechRec ? '<p class="pc" style="margin:8px 0 0">Ditar usa o serviço de voz do navegador e precisa de internet.</p>' : '<p class="pc" style="margin:8px 0 0">Para transformar voz em texto aqui, toque no microfone do teclado do celular.</p>'}
+    <div class="actions"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" id="cx">Cancelar</button></div></form>`);
+  const stat = t => { $('#fbstat', d).textContent = t; };
+  const lock = on => { $('#fbrec', d).disabled = on === 'dict'; if ($('#fbdict', d)) $('#fbdict', d).disabled = on === 'rec'; };
+  d.querySelectorAll('[data-k]').forEach(t => t.onclick = () => { kind = t.dataset.k; d.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-selected', x === t)); });
+  const showAudio = () => {
+    if (prevUrl) URL.revokeObjectURL(prevUrl);
+    if (!pend) { $('#fbaud', d).innerHTML = ''; return; }
+    prevUrl = URL.createObjectURL(pend.blob);
+    $('#fbaud', d).innerHTML = `<audio controls src="${prevUrl}"></audio><button class="link" type="button" id="fbrm">remover áudio</button>`;
+    $('#fbrm', d).onclick = () => { pend = null; showAudio(); stat(''); };
+  };
+  const stopAll = () => { try { rec && rec.stop(); } catch {} try { dict && dict.stop(); } catch {} clearInterval(timer); };
+  // gravar áudio
+  $('#fbrec', d).onclick = async () => {
+    if (rec) { rec.stop(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') { toast('Este navegador não consegue gravar áudio'); return; }
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { toast(e && e.name === 'NotAllowedError' ? 'Permita o uso do microfone para gravar' : 'Não consegui usar o microfone'); return; }
+    const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+    const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined), chunks = [], t0 = Date.now();
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    mr.onstop = () => {
+      stream.getTracks().forEach(t => t.stop()); clearInterval(timer); rec = null; lock(null);
+      $('#fbrec', d).innerHTML = `${IC.mic} Gravar áudio`;
+      const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
+      if (chunks.length) { pend = { blob: new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' }), secs }; showAudio(); stat(`Áudio gravado (${fmtSecs(secs)}).`); } else stat('Não consegui gravar. Tente de novo.');
+    };
+    rec = { stop: () => { if (mr.state !== 'inactive') mr.stop(); } };
+    mr.start(); lock('rec'); $('#fbrec', d).innerHTML = '<span class="recdot" aria-hidden="true"></span> Parar gravação';
+    const tick = () => { const s = Math.round((Date.now() - t0) / 1000); stat(`Gravando… ${fmtSecs(s)}`); if (s >= 180) rec && rec.stop(); }; tick(); timer = setInterval(tick, 500);
+  };
+  // ditar (voz vira texto)
+  if (SpeechRec && $('#fbdict', d)) $('#fbdict', d).onclick = () => {
+    if (dict) { dict.stop(); return; }
+    const r = new SpeechRec(), ta = $('#fbt', d); r.lang = 'pt-BR'; r.continuous = true; r.interimResults = true;
+    const base = ta.value; let fin = '';
+    r.onresult = e => { let live = ''; for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else live += t; } ta.value = (base && !/\s$/.test(base) ? base + ' ' : base) + (fin + live).trim(); };
+    r.onerror = e => { const m = { 'not-allowed': 'Permita o microfone para ditar', 'service-not-allowed': 'O ditado não está liberado neste aparelho. Use o microfone do teclado', 'no-speech': 'Não ouvi nada. Tente de novo', network: 'O ditado precisa de internet' }[e.error]; toast(m || 'Não consegui ditar. Use o microfone do teclado'); };
+    r.onend = () => { dict = null; lock(null); $('#fbdict', d).innerHTML = `${IC.mic} Ditar (voz vira texto)`; stat(''); };
+    try { r.start(); } catch { toast('Não consegui ditar'); return; }
+    dict = r; lock('dict'); $('#fbdict', d).innerHTML = '<span class="recdot" aria-hidden="true"></span> Parar ditado'; stat('Pode falar…');
+  };
+  const cleanup = () => { stopAll(); if (prevUrl) URL.revokeObjectURL(prevUrl); };
+  d.addEventListener('close', cleanup, { once: true });
+  $('#cx', d).onclick = closeDlg; $('#fbt', d).focus();
+  $('#ff2', d).onsubmit = async e => {
+    e.preventDefault(); stopAll();
+    const text = $('#fbt', d).value.trim();
+    if (!text && !pend) { toast('Escreva ou grave alguma coisa'); return; }
+    const entry = { id: uid(), ts: Date.now(), kind, text };
+    if (pend) { try { await audioPut(entry.id, pend.blob); entry.audio = { mime: pend.blob.type, secs: pend.secs }; } catch { toast('Não consegui guardar o áudio neste aparelho'); } }
+    db.feedback.push(entry); save(); closeDlg(); render(); toast('Anotado ✿');
+  };
+}
+
 /* ---------- confirmação própria (substitui confirm()) ---------- */
 const askDlg = $('#ask');
 function askConfirm(msg, okLabel = 'Confirmar') {
@@ -797,7 +902,7 @@ askDlg.addEventListener('click', e => { if (e.target === askDlg) askDlg.close('n
 /* ---------- backup (copiar ou baixar; importar arquivo ou texto) ---------- */
 function exportDialog() {
   const json = JSON.stringify(db, null, 2);
-  const d = openDlg(`<h2>Backup dos seus livros</h2><p class="muted" style="font-size:13px;margin:6px 0 0">${window.LG_NO_DOWNLOAD ? 'Copie este texto e guarde onde preferir.' : 'Guarde este texto ou baixe o arquivo.'} Para restaurar, use “Importar backup”.</p>
+  const d = openDlg(`<h2>Backup dos seus livros</h2><p class="muted" style="font-size:13px;margin:6px 0 0">${window.LG_NO_DOWNLOAD ? 'Copie este texto e guarde onde preferir.' : 'Guarde este texto ou baixe o arquivo.'} Os áudios gravados não entram no backup. Para restaurar, use “Importar backup”.</p>
     <label for="bk">Conteúdo do backup</label><textarea id="bk" readonly style="min-height:140px;font-size:12px;font-family:ui-monospace,Menlo,monospace">${esc(json)}</textarea>
     <div class="actions"><button class="btn" id="bkcopy">Copiar</button>${window.LG_NO_DOWNLOAD ? '' : '<button class="btn ghost" id="bkdl">Baixar arquivo</button>'}<button class="btn ghost" id="cx">Fechar</button></div>`);
   $('#cx', d).onclick = closeDlg;
@@ -841,7 +946,7 @@ function bindSocial(app) {
 
 function bind() {
   const app = $('#app');
-  app.querySelectorAll('[data-year]').forEach(b => b.onclick = () => { if (b.disabled) return; year += Number(b.dataset.year); render(); });
+  app.querySelectorAll('[data-year]').forEach(b => b.onclick = () => { if (b.disabled) return; year += Number(b.dataset.year); animateNext = true; render(); });
   app.querySelectorAll('[data-goyear]').forEach(r => r.onclick = () => { year = Number(r.dataset.goyear); location.hash = '#/estante'; });
   bindSocial(app);
   app.querySelectorAll('[data-zoom]').forEach(x => x.onclick = () => zoomBook(x.dataset.zoom));
@@ -863,6 +968,12 @@ function bind() {
     save(); render(); toast('Exemplos removidos');
   });
   on('#installbtn', async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch {} deferredInstall = null; render(); });
+  on('#fbadd', feedbackDialog);
+  on('#fbcopy', async () => { try { await navigator.clipboard.writeText(feedbackText()); toast('Copiado! Agora é só colar na conversa'); } catch { toast('Não consegui copiar'); } });
+  on('#fbwa', () => { let t = feedbackText(); if (t.length > 3000) t = t.slice(0, 3000) + '\n(…cortado: use Copiar textos)'; window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener'); });
+  app.querySelectorAll('[data-delfb]').forEach(b => b.onclick = async () => { if (!await askConfirm('Apagar esta anotação?', 'Apagar')) return; const f = db.feedback.find(x => x.id === b.dataset.delfb); if (f && f.audio) audioDel(f.id).catch(() => {}); db.feedback = db.feedback.filter(x => x.id !== b.dataset.delfb); save(); render(); });
+  app.querySelectorAll('[data-shareaud]').forEach(b => b.onclick = () => shareAudio(b.dataset.shareaud));
+  loadAudios(app);
   on('#exp', exportDialog);
   on('#imp', importDialog);
   const lf = $('#logf', app);
@@ -878,6 +989,7 @@ function bind() {
   });
 }
 
+let animateNext = true;
 function render() {
   if (locked) return;
   const h = location.hash; let m, html, tab = 'lib';
@@ -885,11 +997,13 @@ function render() {
   else if (h === '#/salvos') { html = savedView(); tab = 'saved'; }
   else if ((m = h.match(/^#\/livro\/(.+)$/))) { html = bookView(m[1]); tab = 'lib'; }
   else html = libraryView();
-  $('#app').innerHTML = html + navHTML(tab);
+  const app = $('#app');
+  app.innerHTML = html + navHTML(tab);
+  app.classList.toggle('enter', animateNext); animateNext = false; // anima a entrada só ao trocar de tela
   bind();
 }
 let lastHash = null;
-addEventListener('hashchange', () => { render(); if (location.hash !== lastHash) scrollTo(0, 0); lastHash = location.hash; });
+addEventListener('hashchange', () => { animateNext = true; render(); if (location.hash !== lastHash) scrollTo(0, 0); lastHash = location.hash; });
 seed();
 cleanHearts();
 seedPosts();

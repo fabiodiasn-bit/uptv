@@ -6,8 +6,11 @@ let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) fails++; };
 
 (async () => {
-  const b = await chromium.launch(), errs = [];
-  const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] }), errs = [];
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] });
+  // ditado simulado (o serviço de voz real precisa de internet)
+  await ctx.addInitScript(() => { const M = class { start() { setTimeout(() => this.onresult({ results: [Object.assign([{ transcript: 'texto ditado' }], { isFinal: true })] }), 100); } stop() { this.onend && this.onend(); } }; window.SpeechRecognition = M; window.webkitSpeechRecognition = M; });
+  const p = await ctx.newPage();
   p.on('pageerror', e => errs.push(e.message));
   // internet simulada: Google Livros + imagem de capa
   await p.route('**/www.googleapis.com/books/**', r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ items: [{ volumeInfo: { imageLinks: { thumbnail: 'http://books.google.com/books/content?id=X&zoom=1&edge=curl' } } }] }) }));
@@ -41,6 +44,22 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
   await p.goto(URL + '#/estante'); await p.waitForTimeout(300);
   await p.click('.mh-wrap'); await p.fill('#nt', 'JORNAL TESTE'); await p.click('#nf button[type=submit]'); await p.waitForTimeout(300);
   ok((await p.locator('.mh-top span').first().textContent()) === 'JORNAL TESTE', 'jornal editável');
+
+  // erros e melhorias: ditar, gravar áudio, salvar e apagar
+  await p.goto(URL + '#/perfil'); await p.click('#fbadd'); await p.click('[data-k=erro]');
+  await p.click('#fbdict'); await p.waitForTimeout(400); await p.click('#fbdict');
+  ok((await p.inputValue('#fbt')) === 'texto ditado', 'ditado transforma voz em texto');
+  await p.click('#fbrec'); await p.waitForTimeout(1200); await p.click('#fbrec'); await p.waitForTimeout(500);
+  ok(await p.locator('#fbaud audio').count() === 1, 'grava áudio e mostra prévia');
+  await p.click('#ff2 button[type=submit]'); await p.waitForTimeout(700);
+  ok((await S()).feedback.some(x => x.text === 'texto ditado' && x.audio), 'salva a anotação com áudio');
+  ok(await p.locator('audio[data-aud]').count() === 1, 'áudio aparece na lista');
+  await p.locator('[data-delfb]').first().click(); await p.click('#ask button[value=ok]'); await p.waitForTimeout(500);
+  ok((await S()).feedback.length === 0, 'apagar anotação');
+
+  // animação de entrada dos livros
+  await p.evaluate(() => { location.hash = '#/perfil'; }); await p.evaluate(() => { location.hash = '#/estante'; }); await p.waitForTimeout(100);
+  ok(await p.locator('#app.enter').count() === 1 && (await p.locator('.slide').first().evaluate(e => getComputedStyle(e).animationName)) === 'bookIn', 'livros entram animados');
 
   // PIN
   await p.goto(URL + '#/perfil'); await p.click('#editp'); await p.fill('#pp', '2468'); await p.click('#pf button[type=submit]'); await p.waitForTimeout(400);
