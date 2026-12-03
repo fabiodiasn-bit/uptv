@@ -46,6 +46,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
   ok((await p.locator('h1').textContent()) === 'Livro de Teste', 'criar livro');
   await p.waitForTimeout(2500);
   ok((await S()).books.find(x => x.title === 'Livro de Teste').synopsis === 'Sinopse de teste para Livro de Teste, com texto suficiente para valer.', 'livro novo: busca a sinopse na internet sozinha');
+  // editar um livro nunca cria cópia
+  const antes = (await S()).books.length;
+  await p.click('#edit'); await p.fill('#bp', '123'); await p.fill('#bpub', 'Editora Teste'); await p.fill('#byr', '2020'); await p.click('#bf button[type=submit]'); await p.waitForTimeout(800);
+  const dep = await S();
+  ok(dep.books.length === antes && dep.books.find(x => x.title === 'Livro de Teste').publisher === 'Editora Teste', 'editar o livro (editora e ano) não cria duplicata');
   await p.click('#newbtn'); await p.click('#cpost'); await p.fill('#ct', 'Nota do teste'); await p.click('#cf button[type=submit]'); await p.waitForTimeout(300);
   ok((await S()).posts.some(x => x.text === 'Nota do teste'), 'publicar nota');
   await p.goto(URL + '#/estante'); await p.waitForTimeout(300);

@@ -938,13 +938,33 @@ function trimSynopsis(t, max = 900) {
   const cut = t.slice(0, max), i = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
   return i > 300 ? cut.slice(0, i + 1) : cut.replace(/\s+\S*$/, '') + '…';
 }
-// quão bem um resultado do Google Livros combina com o livro (título e autor)
+// ---- comparação abrangente entre o livro dela e cada edição encontrada ----
+const STOPW = new Set(['o', 'a', 'os', 'as', 'de', 'da', 'do', 'das', 'dos', 'e', 'um', 'uma', 'the', 'of', 'editora', 'editoras', 'edicoes', 'ltda', 'livraria', 'publicacoes', 'grupo', 'sa', 's']);
+const toks = s => normT(s).replace(/\bcia\b/g, 'companhia').split(' ').filter(w => w && !STOPW.has(w));
+const overlap = (a, b) => { const A = toks(a), B = new Set(toks(b)); return A.length ? A.filter(w => B.has(w)).length / A.length : 0; }; // fração dos termos de "a" que aparecem em "b"
+function titleScore(b, v) {
+  const t = normT(b.title), vt = normT(v.title), vf = normT(v.title + ' ' + (v.subtitle || ''));
+  if (!t || !vt) return 0;
+  if (vt === t) return 6; if (vf === t) return 5.5;
+  const f1 = overlap(b.title, v.title), f2 = overlap(v.title, b.title), f3 = overlap(b.title, v.title + ' ' + (v.subtitle || ''));
+  if (f1 === 1 && f2 >= .6) return 4.5; if (f3 === 1) return 4; if (f1 >= .75 && f2 >= .75) return 3;
+  return 0;
+}
+function authorScore(b, v) { // -99 = é de outro autor (descarta)
+  if (!b.author || !(v.authors || []).length) return 0;
+  const last = toks(b.author).pop();
+  let best = -99;
+  for (const a of v.authors) { const o = overlap(b.author, a); best = Math.max(best, o >= .99 ? 4 : (last && toks(a).includes(last)) ? 3 : o >= .5 ? 2 : -99); }
+  return best;
+}
+const pubScore = (b, v) => { if (!b.publisher || !v.publisher) return 0; const o = Math.max(overlap(b.publisher, v.publisher), overlap(v.publisher, b.publisher)); return o >= .99 ? 3 : o >= .5 ? 2 : 0; };
+const yearOf = s => { const m = /\d{4}/.exec(String(s || '')); return m ? Number(m[0]) : 0; };
+const yearScore = (b, v) => { const y = yearOf(v.publishedDate); if (!b.year || !y) return 0; const d = Math.abs(y - Number(b.year)); return d === 0 ? 2 : d <= 2 ? 1 : 0; };
+// pontuação total (null = não é este livro)
 function matchScore(b, v) {
-  const t = normT(b.title), vt = normT(v.title); if (!vt || !t) return 0;
-  let s = vt === t ? 3 : (vt.includes(t) || t.includes(vt)) ? 2 : 0; if (!s) return 0;
-  const ba = normT(b.author), last = ba.split(' ').pop();
-  if (ba && (v.authors || []).some(a => { const na = normT(a); return na.includes(ba) || ba.includes(na) || (last && na.includes(last)); })) s += 2;
-  return s;
+  const t = titleScore(b, v); if (t < 3) return null;
+  const au = authorScore(b, v); if (au < 0) return null;
+  return t + au + pubScore(b, v) + yearScore(b, v) + (/^pt/i.test(v.language || '') ? 1 : 0);
 }
 async function wikiSynopsis(b) {
   const r = await fetch('https://pt.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(b.title.replace(/ /g, '_')) + '?redirect=true');
@@ -959,22 +979,27 @@ async function wikiSynopsis(b) {
 async function lookupInfo(b, need) {
   const out = { cover: '', synopsis: '', source: '' };
   let gErr = false, oErr = false, wErr = false;
-  try { // Google Livros: capa e sinopse (em português) numa chamada só
-    const base = `https://www.googleapis.com/books/v1/volumes?maxResults=10&printType=books&q=${encodeURIComponent('intitle:' + b.title + (b.author ? ' inauthor:' + b.author : ''))}`;
+  try { // Google Livros: capa da edição que mais combina + sinopse (em português)
+    const qs = ['intitle:' + b.title + (b.author ? ' inauthor:' + b.author : '')];
+    const pubQ = b.publisher ? qs[0] + ' inpublisher:' + b.publisher : '';
+    const tries = (pubQ ? [[pubQ, '&langRestrict=pt']] : []).concat([[qs[0], '&langRestrict=pt'], [qs[0], '']]);
     let bestC = null, bestS = null;
-    for (const extra of ['&langRestrict=pt', '']) {
-      const r = await fetch(base + extra); if (!r.ok) throw new Error('google');
+    for (const [q, extra] of tries) {
+      const r = await fetch(`https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books&q=${encodeURIComponent(q)}${extra}`);
+      if (!r.ok) throw new Error('google');
       for (const it of ((await r.json()).items || [])) {
-        const v = it.volumeInfo || {}, sc = matchScore(b, v); if (sc < 2) continue;
-        const pt = /^pt/i.test(v.language || ''), il = v.imageLinks || {}, img = il.thumbnail || il.smallThumbnail || '';
-        if (img && (!bestC || sc + (pt ? 1 : 0) > bestC.sc)) bestC = { sc: sc + (pt ? 1 : 0), img };
-        const desc = pt && v.description ? trimSynopsis(stripHtml(v.description)) : '';
-        if (desc.length > 40 && (!bestS || sc > bestS.sc)) bestS = { sc, desc };
+        const v = it.volumeInfo || {}, sc = matchScore(b, v); if (sc == null) continue;
+        const il = v.imageLinks || {}, img = il.thumbnail || il.smallThumbnail || '';
+        const edition = { title: v.title || '', publisher: v.publisher || '', year: yearOf(v.publishedDate) };
+        if (img && (!bestC || sc > bestC.sc)) bestC = { sc, img, edition };
+        const pt = /^pt/i.test(v.language || ''), desc = pt && v.description ? trimSynopsis(stripHtml(v.description)) : '';
+        if (desc.length > 40 && (!bestS || sc > bestS.sc)) bestS = { sc, desc, edition };
       }
-      if ((!need.cover || bestC) && (!need.synopsis || bestS)) break;
+      const edOk = !b.publisher || (bestC && pubScore(b, { publisher: bestC.edition.publisher }) > 0); // com editora informada, só para quando achar essa edição
+      if ((!need.cover || (bestC && edOk)) && (!need.synopsis || bestS)) break;
     }
-    if (bestC) out.cover = bestC.img.replace('http://', 'https://').replace('&edge=curl', '').replace(/zoom=\d/, 'zoom=2');
-    if (bestS) { out.synopsis = bestS.desc; out.source = 'Google Livros'; }
+    if (bestC) { out.cover = bestC.img.replace('http://', 'https://').replace('&edge=curl', '').replace(/zoom=\d/, 'zoom=2'); out.edition = bestC.edition; }
+    if (bestS) { out.synopsis = bestS.desc; out.source = 'Google Livros'; if (!out.edition) out.edition = bestS.edition; }
   } catch { gErr = true; }
   if (need.cover && !out.cover) { // Open Library: capa
     try {
@@ -998,8 +1023,9 @@ async function findInfo(b) {
   try {
     const info = await lookupInfo(b, { cover: needCover, synopsis: needSyn });
     let changed = false;
-    if (needCover) { if (info.cover || !info.gErr) b.coverTried = true; if (info.cover) { const data = await cacheImg(info.cover); if (data) { b.cover = data; changed = true; } } }
+    if (needCover) { if (info.cover || !info.gErr) b.coverTried = true; if (info.cover) { const data = await cacheImg(info.cover); if (data) { b.cover = data; b.coverAuto = true; changed = true; } } }
     if (needSyn) { if (info.synopsis || !info.gErr) b.synopsisTried = true; if (info.synopsis && !(b.synopsis || '').trim()) { b.synopsis = info.synopsis; b.synopsisSource = info.source; changed = true; } }
+    if (info.edition && (info.cover || info.synopsis) && info.edition.publisher) b.edition = info.edition;
     save();
     if (changed) { clearTimeout(coverTimer); coverTimer = setTimeout(() => { if (!dlg.open && !zoomDlg.open && !locked) render(); }, 600); }
     return { cover: !!b.cover, synopsis: !!(b.synopsis || '').trim(), found: changed };
@@ -1252,7 +1278,7 @@ function bookView(id) {
   if (!b) return `${header()}<main class="view"><p class="empty">Livro não encontrado.</p><a class="link" href="#/estante">Voltar</a></main>`;
   const label = STATUS[b.status];
   const log = [...(b.log || [])].sort((x, y) => y.date.localeCompare(x.date) || y.id.localeCompare(x.id));
-  const meta = [b.pages ? b.pages + ' páginas' : '', b.startedAt ? 'iniciado em ' + fmtD(b.startedAt, true) : '', b.status === 'read' && b.finishedAt ? 'concluído em ' + fmtD(b.finishedAt, true) : ''].filter(Boolean).join(' · ');
+  const meta = [b.pages ? b.pages + ' páginas' : '', [b.publisher, b.year].filter(Boolean).join(', '), b.startedAt ? 'iniciado em ' + fmtD(b.startedAt, true) : '', b.status === 'read' && b.finishedAt ? 'concluído em ' + fmtD(b.finishedAt, true) : ''].filter(Boolean).join(' · ');
   return `${header()}<a class="back" href="#/estante">← Estante</a><main class="view">
     <section class="card bookhead"><button class="coverbtn" data-zoom="${b.id}" aria-label="Ampliar a capa">${cover(b, 'lg')}</button><div>
       <span class="chip">${label}</span><h1>${esc(b.title)}</h1>
@@ -1319,7 +1345,7 @@ function zoomBook(id) {
   const b = getBook(id); if (!b) return;
   const lines = (b.toc || '').split('\n').map(s => s.trim()).filter(Boolean);
   const panes = {
-    syn: b.synopsis ? `<p>${esc(b.synopsis)}</p>${b.synopsisSource ? `<p class="pc" style="margin-top:10px">Fonte: ${esc(b.synopsisSource)}</p>` : ''}` : `<p class="muted">Sem sinopse ainda.</p><p style="margin-top:10px"><button class="link" type="button" id="synfind">Buscar a sinopse na internet</button> <span class="pc">ou escreva em “Editar livro”</span></p>`,
+    syn: b.synopsis ? `<p>${esc(b.synopsis)}</p>${b.synopsisSource ? `<p class="pc" style="margin-top:10px">Fonte: ${esc(b.synopsisSource)}${b.edition && b.edition.publisher ? ` · Edição consultada: ${esc(b.edition.publisher)}${b.edition.year ? ', ' + b.edition.year : ''}` : ''}</p>` : ''}` : `<p class="muted">Sem sinopse ainda.</p><p style="margin-top:10px"><button class="link" type="button" id="synfind">Buscar a sinopse na internet</button> <span class="pc">ou escreva em “Editar livro”</span></p>`,
     toc: lines.length ? `<ol class="toc">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : `<p class="muted">Sem sumário ou prefácio ainda. Adicione em “Editar livro”.</p>`
   };
   zoomDlg.classList.remove('full');
@@ -1413,6 +1439,8 @@ function bookDialog(id) {
     <p class="muted" style="font-size:12px;margin:8px 0 0;max-width:30ch">Sem capa enviada, o app tenta encontrar uma online.</p></div></div>
     <label for="bt">Título</label><input id="bt" type="text" required value="${esc(b.title)}" autocomplete="off">
     <label for="ba">Autor(a)</label><input id="ba" type="text" value="${esc(b.author)}" autocomplete="off">
+    <div class="two"><div><label for="bpub">Editora <span style="font-weight:400">(opcional)</span></label><input id="bpub" type="text" value="${esc(b.publisher || '')}" autocomplete="off"></div>
+    <div><label for="byr">Ano <span style="font-weight:400">(opcional)</span></label><input id="byr" type="number" min="1000" max="2100" inputmode="numeric" value="${b.year || ''}"></div></div>
     <div class="two"><div><label for="bp">Páginas</label><input id="bp" type="number" min="1" inputmode="numeric" value="${b.pages || ''}"></div>
     <div><label for="bs">Situação</label><select id="bs"><option value="reading">Lendo</option><option value="want">Quero ler</option><option value="read">Já li</option></select></div></div>
     <div id="bdw"><label for="bd">Concluído em</label><input id="bd" type="date" value="${b.finishedAt || today()}"></div>
@@ -1436,11 +1464,15 @@ function bookDialog(id) {
   $('#bf', d).onsubmit = e => {
     e.preventDefault();
     const status = s.value, t = today();
-    const data = { title: $('#bt', d).value.trim(), author: $('#ba', d).value.trim(), pages: Number($('#bp', d).value) || 0, synopsis: $('#bsy', d).value.trim(), toc: $('#btoc', d).value.trim(), cover: cv };
+    const data = { title: $('#bt', d).value.trim(), author: $('#ba', d).value.trim(), pages: Number($('#bp', d).value) || 0, publisher: $('#bpub', d).value.trim(), year: Number($('#byr', d).value) || 0, synopsis: $('#bsy', d).value.trim(), toc: $('#btoc', d).value.trim(), cover: cv };
     if (!data.title) return;
     let nb = b;
-    const changed = id && (b.title !== data.title || b.author !== data.author);
+    const changed = id && (b.title !== data.title || b.author !== data.author || (b.publisher || '') !== data.publisher || (b.year || 0) !== data.year);
+    const idChanged = id && (b.title !== data.title || b.author !== data.author), oldCover = b.cover, wasAuto = b.coverAuto, autoSyn = b.synopsisSource;
     if (id) Object.assign(b, data); else { nb = { id: uid(), addedAt: t, log: [], rating: 0, review: '', ...data }; db.books.push(nb); }
+    // mudou o livro ou a edição: refaz a busca do que veio da internet (o que ela digitou ou enviou fica)
+    if (id && changed && wasAuto && data.cover === oldCover) { b.cover = ''; b.coverAuto = false; b.coverTried = false; b.edition = null; cv = ''; }
+    if (id && idChanged && autoSyn && data.synopsis === oldSyn) { b.synopsis = ''; b.synopsisSource = ''; b.synopsisTried = false; }
     if (!cv) nb.coverTried = id && !changed ? nb.coverTried : false;
     if (id && data.synopsis !== oldSyn) nb.synopsisSource = '';
     if (!nb.synopsis) nb.synopsisTried = id && !changed ? nb.synopsisTried : false;
