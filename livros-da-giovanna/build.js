@@ -13,7 +13,7 @@ const inlineAssets = text => text
 
 if (art >= 0) {
   const body = html.match(/<body>([\s\S]*?)<script src="app.js"><\/script>/)[1];
-  const out = `<title>Livros da Giovanna</title>\n<style>\n${inlineAssets(css)}</style>\n${body}<script>window.LG_NO_DOWNLOAD = true;</script>\n<script>\n${inlineAssets(js)}</script>\n`;
+  const out = `<title>Livros da Giovanna</title>\n<style>\n${inlineAssets(css)}</style>\n${body}<script>window.LG_NO_DOWNLOAD = true; window.LG_NO_VOICE = true;</script>\n<script>\n${inlineAssets(js)}</script>\n`;
   const file = args[art + 1] || path.join(dir, 'dist', 'artifact.html');
   fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, out);
   console.log('gerado', file);

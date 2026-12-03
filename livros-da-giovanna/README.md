@@ -33,6 +33,13 @@ O app busca a capa de cada livro na internet (Google Livros e, se não achar, Op
 - A organização é por regras, não por inteligência artificial: ela não entende o contexto nem reescreve o sentido.
 - Se o aparelho não ouvir a voz (por exemplo, app instalado no iPhone), o app abre o teclado sozinho para ela usar o microfone dele, e o botão Organizar texto continua funcionando.
 
+## Backup (não perder nada)
+Os dados ficam no aparelho. Se o app for **desinstalado** ou o celular trocado, eles se perdem, a menos que exista um backup.
+- **Perfil → Seus dados → Salvar backup:** abre o menu de compartilhar do celular (WhatsApp, Google Drive, Arquivos). O arquivo leva livros, histórico, resenhas, publicações, foto, capas e os áudios gravados.
+- **Lembrete:** na Estante aparece um aviso quando ela tem dados dela e faz mais de 7 dias sem backup (ou nunca salvou).
+- **Restaurar:** na primeira tela de boas-vindas ("Já usei o app antes? Restaurar meu backup") ou em Perfil → Restaurar backup.
+- Para salvar sozinho na nuvem, a cada mudança, seria preciso um serviço com login (por exemplo Firebase ou Supabase). O app ainda não tem isso.
+
 ## Privacidade
 - Os dados ficam no `localStorage` do navegador. Use **Perfil → Seus dados → Exportar backup** de tempos em tempos (ou para levar tudo a outro aparelho).
 - O **PIN** (Perfil → Editar perfil) esconde o app ao abrir. Ele **não criptografa** os dados: quem usar o mesmo navegador consegue ver o armazenamento.

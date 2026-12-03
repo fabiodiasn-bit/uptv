@@ -418,6 +418,7 @@ function libraryView() {
   const pages = read.reduce((s, b) => s + (b.pages || 0), 0), a = avg(read), goal = Number(db.profile.goal) || 0;
   return `${header()}<main class="view lib">
     ${masthead()}
+    ${backupReminder()}
     <section class="yearbar">
       <div class="yb-top"><button class="arrow" data-year="-1" aria-label="Ano anterior" ${year <= min ? 'disabled style="opacity:.3;cursor:default"' : ''}>‹</button><span class="y">${year}</span><button class="arrow" data-year="1" aria-label="Próximo ano" ${year >= max ? 'disabled style="opacity:.3;cursor:default"' : ''}>›</button>
         <div class="yb-actions"><button class="btn sm vtalk" id="voicehome">${IC.mic} <span>Falar</span></button><button class="btn sm" id="add">+ Livro</button></div></div>
@@ -489,8 +490,11 @@ function profileView() {
     ${installCard()}
     ${feedbackCard()}
     <section class="sec"><h2 class="sh"><span>Seus dados</span></h2><div class="card">
-      <p class="muted" style="margin:0;font-size:13px;max-width:52ch">Tudo fica salvo só neste aparelho e neste navegador. Exporte um backup de tempos em tempos, ou para levar seu perfil para outro aparelho.</p>
-      <div class="actions" style="margin-top:16px"><button class="btn ghost sm" id="exp">Exportar backup</button><button class="btn ghost sm" id="imp">Importar backup</button>${db.books.some(b => b.sample) ? '<button class="btn danger sm" id="rmsamples">Remover livros de exemplo</button>' : ''}</div></div></section>
+      <p style="margin:0;font-size:14px">Seus livros e anotações ficam só neste celular. Se o app for desinstalado ou o celular trocado, eles se perdem, <b>a menos que você tenha um backup</b>.</p>
+      <p class="bkstat">${lastBackupText()}</p>
+      <div class="actions eq"><button class="btn" id="bksave">Salvar backup</button><button class="btn ghost" id="imp">Restaurar backup</button></div>
+      <p class="pc" style="margin:12px 0 0;text-align:center">Ao salvar, escolha onde guardar: <b>WhatsApp</b> (mande para você mesma), <b>Google Drive</b> ou <b>Arquivos</b>.</p>
+      <div class="bklinks"><button class="link" id="exp" type="button">Copiar backup como texto</button>${db.books.some(b => b.sample) ? '<button class="link dng" id="rmsamples" type="button">Remover livros de exemplo</button>' : ''}</div></div></section>
   </main>`;
 }
 
@@ -628,14 +632,14 @@ function finishDialog(id) {
   const b = getBook(id), wasRead = b.status === 'read';
   const d = openDlg(`<form id="ff"><h2>${wasRead ? 'Sua resenha' : 'Leitura concluída'}</h2><p class="muted" style="margin:0 0 18px;font-size:15px">${esc(b.title)}</p>
     <div>${ratingInput(b.rating || 0)}</div>
-    <label for="fr">O que você achou? Escreva ou fale.</label><textarea id="fr" placeholder="Escreva do seu jeito…" style="min-height:140px">${esc(b.review)}</textarea>
+    <label for="fr">O que você achou? Escreva ou fale.</label><textarea lang="pt-BR" id="fr" placeholder="Escreva do seu jeito…" style="min-height:140px">${esc(b.review)}</textarea>
     ${voiceBarHTML()}
     <label for="fd">Concluído em</label><input id="fd" type="date" value="${b.finishedAt || today()}">
     <div class="actions"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" id="cx">${wasRead ? 'Cancelar' : 'Ainda não'}</button></div></form>`);
   wireRating(d); $('#cx', d).onclick = closeDlg; attachVoice(d, $('#fr', d));
   $('#ff', d).onsubmit = e => {
     e.preventDefault();
-    b.rating = Number($('#ri', d).dataset.v) || 0; b.review = $('#fr', d).value.trim();
+    b.rating = Number($('#ri', d).dataset.v) || 0; b.review = $('#fr', d).value.trim(); b.userEdited = true;
     b.status = 'read'; b.finishedAt = $('#fd', d).value || today();
     if (b.pages && lastPage(b) < b.pages) { /* keep log as is */ }
     save(); closeDlg(); render(); toast(wasRead ? 'Resenha salva' : 'Leitura concluída ✓');
@@ -682,8 +686,10 @@ function welcomeDialog() {
   const d = openDlg(`<form id="wf"><h2>Oi! Bem-vinda ✿</h2><p class="muted" style="margin:6px 0 0;font-size:14px">Vamos deixar tudo com a sua cara.</p>
     <label for="wn">Como você quer ser chamada?</label><input id="wn" type="text" maxlength="40" value="${esc(p.name)}" autocomplete="off" placeholder="Seu nome ou apelido">
     ${pickerHTML(st, true)}
-    <div class="actions"><button class="btn" type="submit">Começar ✿</button></div></form>`);
+    <div class="actions"><button class="btn" type="submit">Começar ✿</button></div>
+    <p style="text-align:center;margin:12px 0 0"><button type="button" class="link" id="wrestore">Já usei o app antes? Restaurar meu backup</button></p></form>`);
   wirePicker(d, st, $('#wn', d));
+  $('#wrestore', d).onclick = () => { closeDlg(); importDialog(); };
   const done = () => { Object.assign(p, { welcomed: true }); save(); };
   d.addEventListener('close', function f() { d.removeEventListener('close', f); if (!p.welcomed) done(); render(); });
   $('#wf', d).onsubmit = e => { e.preventDefault(); Object.assign(p, { name: $('#wn', d).value.trim() || p.name, mascot: st.mascot, bg: st.bg, photo: st.photo, welcomed: true }); save(); closeDlg(); toast('Que lindo! ✿'); };
@@ -714,7 +720,7 @@ function composeDialog(kind = 'note') {
   let k = kind;
   const d = openDlg(`<form id="cf"><h2>Nova publicação</h2><p class="muted" style="margin:4px 0 0;font-size:13px">Só você vê ✿</p>
     <div class="tabs" role="tablist" style="margin:16px 0 4px"><button type="button" role="tab" data-k="note" aria-selected="true">Nota</button><button type="button" role="tab" data-k="quote" aria-selected="false">Citação</button></div>
-    <label for="ct" id="ctl">O que você está pensando ou lendo?</label><textarea id="ct" maxlength="600" style="min-height:110px" required></textarea>
+    <label for="ct" id="ctl">O que você está pensando ou lendo?</label><textarea lang="pt-BR" id="ct" maxlength="600" style="min-height:110px" required></textarea>
     ${voiceBarHTML()}
     <label for="cbk">Sobre qual livro? (opcional)</label><select id="cbk"><option value="">Nenhum</option>${db.books.map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join('')}</select>
     <div class="actions"><button class="btn" type="submit">Publicar</button><button class="btn ghost" type="button" id="cx">Cancelar</button></div></form>`);
@@ -801,7 +807,10 @@ const audioPut = (id, blob) => idbDo('readwrite', s => s.put(blob, id));
 const audioGet = id => idbDo('readonly', s => s.get(id));
 const audioDel = id => idbDo('readwrite', s => s.delete(id));
 const fmtSecs = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+// reconhecimento de voz: não existe (ou não funciona) no app instalado no iPhone nem dentro da página do Claude
+const IOS_STANDALONE = navigator.standalone === true;
+const SpeechRec = (window.LG_NO_VOICE || IOS_STANDALONE) ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
+const NO_VOICE_WHY = window.LG_NO_VOICE ? 'Nesta página o microfone não funciona. Use o app instalado.' : IOS_STANDALONE ? 'No app instalado no iPhone, a voz é pelo teclado.' : 'Este aparelho não ouve direto.';
 let audioUrls = [];
 
 function feedbackText() {
@@ -836,7 +845,7 @@ function feedbackDialog() {
   let kind = 'melhoria', pend = null, rec = null, timer = null, prevUrl = '';
   const d = openDlg(`<form id="ff2"><h2>Erros e melhorias</h2><p class="muted" style="margin:4px 0 0;font-size:13px">Escreva do seu jeito. Se for mais fácil, fale.</p>
     <div class="tabs" role="tablist" style="margin:16px 0 4px">${['erro', 'melhoria'].map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === kind}">${FB_KINDS[k]}</button>`).join('')}</div>
-    <label for="fbt">O que aconteceu, ou o que você gostaria que fosse diferente?</label><textarea id="fbt" maxlength="1500" style="min-height:120px"></textarea>
+    <label for="fbt">O que aconteceu, ou o que você gostaria que fosse diferente?</label><textarea lang="pt-BR" id="fbt" maxlength="1500" style="min-height:120px"></textarea>
     ${voiceBarHTML()}
     <div class="fbtools"><button type="button" class="btn ghost sm" id="fbrec">${IC.mic} Gravar áudio para o titio ouvir</button></div>
     <div class="fbstat" id="fbstat" role="status" aria-live="polite"></div><div id="fbaud"></div>
@@ -936,13 +945,14 @@ function voiceBarHTML(opts = {}) {
 // Se o aparelho não ouvir a voz, abre o teclado sozinho para ela usar o microfone dele.
 function attachVoice(root, ta, onState) {
   const q = s => root.querySelector(`[data-v="${s}"]`), big = q('talk') && q('talk').classList.contains('micbtn');
-  let r = null, orig = null, base = '', t0 = 0, failed = false;
+  let r = null, orig = null, base = '', failed = false, cancelled = false;
   const stat = t => { q('stat').textContent = t; };
-  const useKeyboard = () => { ta.focus(); stat('Toque no microfone do teclado e fale.'); };
-  const setTalk = on => {
-    const b = q('talk'); b.classList.toggle('on', on);
-    if (big) { const l = root.querySelector('[data-v="label"]'); if (l) l.textContent = on ? 'Ouvindo… toque para parar' : 'Toque e fale'; }
-    else b.innerHTML = on ? '<span class="recdot" aria-hidden="true"></span> <span>Parar</span>' : `${IC.mic} <span>Falar</span>`;
+  const useKeyboard = why => { ta.focus(); stat((why ? why + ' ' : '') + 'Toque no microfone do teclado e fale.'); };
+  // estados do botão: false (parado), 'wait' (esperando o aparelho liberar o microfone), true (ouvindo de verdade)
+  const setTalk = mode => {
+    const b = q('talk'); b.classList.toggle('on', mode === true); b.classList.toggle('wait', mode === 'wait');
+    if (big) { const l = root.querySelector('[data-v="label"]'); if (l) l.textContent = mode === true ? 'Ouvindo… toque para parar' : mode === 'wait' ? 'Preparando o microfone…' : (SpeechRec ? 'Toque e fale' : 'Use o microfone do teclado'); }
+    else b.innerHTML = mode === true ? '<span class="recdot" aria-hidden="true"></span> <span>Parar</span>' : mode === 'wait' ? '<span>Aguarde…</span>' : `${IC.mic} <span>Falar</span>`;
   };
   const fix = auto => {
     const before = ta.value, after = organizeText(before);
@@ -952,30 +962,43 @@ function attachVoice(root, ta, onState) {
   q('fix').onclick = () => fix(false);
   q('undo').onclick = () => { if (orig != null) { ta.value = orig; orig = null; q('undo').hidden = true; stat('Voltou ao original.'); } };
   const start = () => {
-    if (r) { r.stop(); return; }
-    if (!SpeechRec) { useKeyboard(); return; }
+    if (r) { cancelled = true; r.stop(); return; }
+    if (!SpeechRec) { useKeyboard(NO_VOICE_WHY); return; }
     const rec = new SpeechRec(); rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;
-    base = ta.value; orig = null; q('undo').hidden = true; failed = false; t0 = Date.now(); let fin = '';
-    rec.onresult = e => { let live = ''; for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else live += t; } ta.value = (base && !/\s$/.test(base) ? base + ' ' : base) + (fin + live).trim(); };
-    rec.onerror = e => { failed = true; if (e.error === 'no-speech') stat('Não ouvi nada. Tente de novo.'); else useKeyboard(); }; // qualquer falha: cai no teclado
+    base = ta.value; orig = null; q('undo').hidden = true; failed = false; cancelled = false;
+    let fin = '', heard = false, dog = null;
+    // só "ouvindo" quando o aparelho confirma que está captando o áudio
+    const live = () => { if (heard) return; heard = true; clearTimeout(dog); setTalk(true); stat('Pode falar. Diga “vírgula”, “ponto final” ou “novo parágrafo” para pontuar.'); if (onState) onState(true); };
+    rec.onaudiostart = live; rec.onspeechstart = live;
+    rec.onresult = e => { live(); let lv = ''; for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else lv += t; } ta.value = (base && !/\s$/.test(base) ? base + ' ' : base) + (fin + lv).trim(); };
+    rec.onerror = e => {
+      failed = true; clearTimeout(dog);
+      if (e.error === 'no-speech') { stat('Não ouvi nada. Tente de novo.'); return; }
+      if (e.error === 'aborted' && cancelled) return;
+      const why = { 'not-allowed': 'O microfone não foi liberado.', 'service-not-allowed': 'A voz não está liberada neste aparelho.', network: 'A voz precisa de internet.', 'audio-capture': 'Não encontrei o microfone.', 'language-not-supported': 'O português não está disponível para voz.' }[e.error] || 'A voz falhou.';
+      useKeyboard(`${why} (${e.error})`); // qualquer falha: cai no teclado
+    };
     rec.onend = () => {
-      r = null; setTalk(false); if (onState) onState(false);
-      if (!failed && Date.now() - t0 < 1500 && ta.value.trim() === base.trim()) { useKeyboard(); return; } // terminou na hora, sem ouvir: aparelho sem suporte
+      clearTimeout(dog); r = null; setTalk(false); if (onState) onState(false);
+      if (cancelled) { stat(''); if (ta.value.trim() !== base.trim()) fix(true); return; }
+      if (!heard && !failed) { useKeyboard('O microfone não respondeu.'); return; }
       if (ta.value.trim() !== base.trim()) fix(true); else if (!failed) stat('');
     };
-    try { rec.start(); } catch { useKeyboard(); return; }
-    r = rec; setTalk(true); if (onState) onState(true); stat('Diga “vírgula”, “ponto final” ou “novo parágrafo” para pontuar.');
+    try { rec.start(); } catch { useKeyboard('Não consegui ligar o microfone.'); return; }
+    r = rec; setTalk('wait'); stat('Preparando o microfone…');
+    // se o aparelho nunca confirmar o áudio (silêncio total), desiste e abre o teclado
+    dog = setTimeout(() => { if (!heard && r === rec) { failed = true; try { rec.abort ? rec.abort() : rec.stop(); } catch {} r = null; setTalk(false); if (onState) onState(false); useKeyboard('O microfone não respondeu.'); } }, 7000);
   };
   if (q('talk')) q('talk').onclick = start;
   (root.closest && root.closest('dialog') || root).addEventListener('close', () => { try { r && r.stop(); } catch {} }, { once: true });
-  return { start, stop: () => { try { r && r.stop(); } catch {} }, listening: () => !!r, keyboard: useKeyboard };
+  return { start, stop: () => { cancelled = true; try { r && r.stop(); } catch {} }, listening: () => !!r, keyboard: useKeyboard };
 }
 // "Falar sobre o livro": microfone, texto editável e salvar no histórico ou na resenha
 function voiceNoteDialog(id, opts = {}) {
   const b = getBook(id); if (!b) return;
   const d = openDlg(`<form id="vf"><h2>Falar sobre o livro</h2><p class="muted" style="margin:2px 0 0;font-size:15px">${esc(b.title)}</p>
-    <div class="bigmic"><button type="button" class="micbtn" data-v="talk" aria-label="Tocar para falar ou parar">${IC.micBig}</button><div class="miclabel" data-v="label">Toque e fale</div></div>
-    <textarea id="vt" aria-label="Sua anotação" style="min-height:130px" placeholder="O que você achou, sentiu ou pensou…"></textarea>
+    <div class="bigmic"><button type="button" class="micbtn" data-v="talk" aria-label="Tocar para falar ou parar">${IC.micBig}</button><div class="miclabel" data-v="label">${SpeechRec ? 'Toque e fale' : 'Use o microfone do teclado'}</div></div>
+    <textarea lang="pt-BR" id="vt" aria-label="Sua anotação" style="min-height:130px" placeholder="O que você achou, sentiu ou pensou…"></textarea>
     ${voiceBarHTML({ noTalk: true })}
     <div class="pagerow"><label for="vp">Página (opcional)</label><input id="vp" type="number" min="0" inputmode="numeric" placeholder="${lastPage(b) || ''}"></div>
     <div class="actions eq"><button class="btn" type="submit">Salvar no histórico</button>${b.status === 'read' ? '<button class="btn ghost" type="button" id="vrev">Colocar na resenha</button>' : ''}<button class="btn ghost" type="button" id="cx">Cancelar</button></div></form>`);
@@ -989,7 +1012,7 @@ function voiceNoteDialog(id, opts = {}) {
     b.log = b.log || []; b.log.push({ id: uid(), date: today(), ts: Date.now(), page: Number($('#vp', d).value) || 0, note: t });
     save(); closeDlg(); if (location.hash !== '#/livro/' + id) location.hash = '#/livro/' + id; else render(); toast('Salvo no histórico ✿');
   };
-  if (opts.auto) { if (SpeechRec) setTimeout(() => { if (d.open && !voice.listening()) voice.start(); }, 350); else voice.keyboard(); } // sem voz no aparelho: já abre o teclado
+  if (opts.auto) { if (SpeechRec) setTimeout(() => { if (d.open && !voice.listening()) voice.start(); }, 350); else voice.keyboard(NO_VOICE_WHY); } // sem voz no aparelho: já abre o teclado
 }
 function pickVoiceBook() {
   const reading = db.books.filter(b => b.status === 'reading'), pool = reading.length ? reading : db.books.filter(b => b.status !== 'want');
@@ -999,6 +1022,40 @@ function pickVoiceBook() {
   $('#cx', d).onclick = closeDlg;
   d.querySelectorAll('.pickbook').forEach(x => x.onclick = () => { closeDlg(); voiceNoteDialog(x.dataset.id, { auto: true }); });
 }
+
+/* ---------- backup e recuperação ---------- */
+const hasUserData = () => db.books.some(b => !b.sample || b.userEdited) || db.posts.some(p => !p.sample) || db.books.some(b => (b.log || []).some(l => l.ts)) || !!db.profile.photo;
+const needBackup = () => hasUserData() && (!db.profile.lastBackup || Date.now() - db.profile.lastBackup > 7 * 864e5) && !(db.profile.bkSnooze && Date.now() - db.profile.bkSnooze < 3 * 864e5);
+const markBackup = () => { db.profile.lastBackup = Date.now(); save(); };
+const fileB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+const b64Blob = (b64, type) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type }); };
+async function buildBackup(withAudio = true) {
+  const audios = {};
+  if (withAudio) for (const f of db.feedback) if (f.audio) { try { const bl = await audioGet(f.id); if (bl) audios[f.id] = { type: bl.type, b64: await fileB64(bl) }; } catch {} }
+  return JSON.stringify({ app: 'livros-da-giovanna', v: 2, exportedAt: new Date().toISOString(), data: db, audios });
+}
+// salva o backup: abre o menu de compartilhar do celular (WhatsApp, Drive, Arquivos…); sem isso, baixa o arquivo
+async function saveBackup() {
+  const json = await buildBackup(), name = `livros-da-giovanna-backup-${today()}`;
+  for (const [ext, type] of [['json', 'application/json'], ['txt', 'text/plain']]) {
+    const file = new File([json], `${name}.${ext}`, { type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Backup do Livros da Giovanna', text: 'Guarde este arquivo: com ele você recupera todos os seus livros e anotações.' }); markBackup(); toast('Backup salvo ✿'); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+  }
+  if (!window.LG_NO_DOWNLOAD) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = `${name}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); markBackup(); toast('Backup baixado. Guarde o arquivo ✿'); return; }
+  exportDialog();
+}
+async function restoreFromText(text) {
+  const x = JSON.parse(text), data = x && x.app === 'livros-da-giovanna' ? x.data : x;
+  if (!data || !Array.isArray(data.books)) throw new Error('inválido');
+  localStorage.setItem(KEY, JSON.stringify(data));
+  if (x.audios) for (const [id, a] of Object.entries(x.audios)) { try { await audioPut(id, b64Blob(a.b64, a.type)); } catch {} }
+  db = load();
+}
+const lastBackupText = () => db.profile.lastBackup ? `Último backup: ${ago(db.profile.lastBackup)}.` : 'Você ainda não salvou nenhum backup.';
+const backupReminder = () => needBackup() ? `<div class="bkremind" role="status"><span>Salve um backup para não perder seus livros e anotações.</span><div><button class="btn sm" id="bkremsave">Salvar agora</button><button class="link" id="bkremlater">Depois</button></div></div>` : '';
 
 /* ---------- confirmação própria (substitui confirm()) ---------- */
 const askDlg = $('#ask');
@@ -1012,7 +1069,7 @@ askDlg.addEventListener('click', e => { if (e.target === askDlg) askDlg.close('n
 
 /* ---------- backup (copiar ou baixar; importar arquivo ou texto) ---------- */
 function exportDialog() {
-  const json = JSON.stringify(db, null, 2);
+  const json = JSON.stringify({ app: 'livros-da-giovanna', v: 2, exportedAt: new Date().toISOString(), data: db, audios: {} });
   const d = openDlg(`<h2>Backup dos seus livros</h2><p class="muted" style="font-size:13px;margin:6px 0 0">${window.LG_NO_DOWNLOAD ? 'Copie este texto e guarde onde preferir.' : 'Guarde este texto ou baixe o arquivo.'} Os áudios gravados não entram no backup. Para restaurar, use “Importar backup”.</p>
     <label for="bk">Conteúdo do backup</label><textarea id="bk" readonly style="min-height:140px;font-size:12px;font-family:ui-monospace,Menlo,monospace">${esc(json)}</textarea>
     <div class="actions"><button class="btn" id="bkcopy">Copiar</button>${window.LG_NO_DOWNLOAD ? '' : '<button class="btn ghost" id="bkdl">Baixar arquivo</button>'}<button class="btn ghost" id="cx">Fechar</button></div>`);
@@ -1021,19 +1078,17 @@ function exportDialog() {
   if ($('#bkdl', d)) $('#bkdl', d).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = `livros-da-giovanna-backup-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 }
 function importDialog() {
-  const d = openDlg(`<h2>Importar backup</h2><p class="muted" style="font-size:13px;margin:6px 0 0">Isto substitui os dados atuais.</p>
-    <div class="actions" style="margin-top:14px"><button class="btn ghost sm" id="pickf">Escolher arquivo</button><input type="file" id="bkf" accept="application/json" hidden></div>
+  const d = openDlg(`<h2>Restaurar backup</h2><p class="muted" style="font-size:13px;margin:6px 0 0">Isto substitui os dados atuais.</p>
+    <div class="actions" style="margin-top:14px"><button class="btn ghost sm" id="pickf">Escolher arquivo</button><input type="file" id="bkf" accept=".json,.txt,application/json,text/plain" hidden></div>
     <label for="bkt">Ou cole o texto do backup</label><textarea id="bkt" style="min-height:110px;font-size:12px;font-family:ui-monospace,Menlo,monospace"></textarea>
     <div class="actions"><button class="btn" id="bkgo">Importar</button><button class="btn ghost" id="cx">Cancelar</button></div>`);
   $('#cx', d).onclick = closeDlg; $('#pickf', d).onclick = () => $('#bkf', d).click();
   $('#bkf', d).onchange = async e => { const f = e.target.files[0]; if (f) $('#bkt', d).value = await f.text(); };
   $('#bkgo', d).onclick = async () => {
-    try {
-      const x = JSON.parse($('#bkt', d).value); if (!x || !Array.isArray(x.books)) throw 0;
-      if (!await askConfirm('Substituir os dados atuais por este backup?', 'Substituir')) return;
-      try { localStorage.setItem(KEY, JSON.stringify(x)); } catch {}
-      db = load(); closeDlg(); render(); toast('Backup importado');
-    } catch { toast('Backup inválido'); }
+    let ok = false; try { const x = JSON.parse($('#bkt', d).value); ok = !!x && (Array.isArray(x.books) || (x.app === 'livros-da-giovanna' && x.data && Array.isArray(x.data.books))); } catch {}
+    if (!ok) { toast('Esse arquivo não é um backup do app'); return; }
+    if (!await askConfirm('Substituir os dados atuais por este backup?', 'Substituir')) return;
+    try { await restoreFromText($('#bkt', d).value); closeDlg(); render(); toast('Backup restaurado ✿'); } catch { toast('Não consegui restaurar este backup'); }
   };
 }
 
@@ -1087,6 +1142,9 @@ function bind() {
   loadAudios(app);
   app.querySelectorAll('[data-voice]').forEach(x => x.onclick = () => voiceNoteDialog(x.dataset.voice, { auto: true }));
   on('#voicehome', pickVoiceBook);
+  on('#bksave', async () => { await saveBackup(); render(); });
+  on('#bkremsave', async () => { await saveBackup(); render(); });
+  on('#bkremlater', () => { db.profile.bkSnooze = Date.now(); save(); render(); });
   on('#exp', exportDialog);
   on('#imp', importDialog);
   const lf = $('#logf', app);
@@ -1094,7 +1152,7 @@ function bind() {
     e.preventDefault();
     const b = getBook(id), page = Number($('#lp', app).value) || 0, note = $('#ln', app).value.trim();
     if (!page && !note) { $('#lp', app).focus(); return; }
-    b.log = b.log || []; b.log.push({ id: uid(), date: today(), page, note });
+    b.log = b.log || []; b.log.push({ id: uid(), date: today(), ts: Date.now(), page, note });
     save(); render(); toast('Registrado ✿');
   };
   app.querySelectorAll('[data-del]').forEach(x => x.onclick = () => {

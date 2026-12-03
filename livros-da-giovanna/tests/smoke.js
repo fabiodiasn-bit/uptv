@@ -72,6 +72,23 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
   ok((await org('eu acho que eu acho que a história é boa')) === 'Eu acho que a história é boa.', 'organizador: frases repetidas');
   ok((await org('gostei novo parágrafo o final foi triste')) === 'Gostei.\n\nO final foi triste.', 'organizador: novo parágrafo');
 
+  // backup: lembrete, salvar (baixa o arquivo) e restaurar
+  await p.goto(URL + '#/estante'); await p.waitForTimeout(400);
+  ok(await p.locator('.bkremind').count() === 1, 'lembrete de backup aparece quando há dados dela');
+  const dl = p.waitForEvent('download', { timeout: 4000 }); await p.click('#bkremsave'); const dlf = await dl; await p.waitForTimeout(400);
+  const bk2 = JSON.parse(require('fs').readFileSync(await dlf.path(), 'utf8'));
+  ok(bk2.app === 'livros-da-giovanna' && bk2.data.books.some(x => x.title === 'Livro de Teste'), 'salvar backup baixa o arquivo com os livros dela');
+  ok(await p.locator('.bkremind').count() === 0, 'lembrete some depois de salvar');
+
+  // microfone mudo: depois de alguns segundos desiste e abre o teclado
+  await p.addInitScript(() => { const M = class { start() {} stop() { this.onend && this.onend(); } abort() { this.onend && this.onend(); } }; window.SpeechRecognition = M; window.webkitSpeechRecognition = M; });
+  await p.reload(); await p.waitForTimeout(500); await p.goto(URL + '#/estante'); await p.waitForTimeout(400);
+  await p.click('#voicehome'); await p.locator('.pickbook').first().click(); await p.waitForTimeout(450);
+  ok(await p.locator('.micbtn.on').count() === 0, 'não finge que está gravando enquanto o aparelho não responde');
+  await p.waitForTimeout(7600);
+  ok(await p.evaluate(() => document.activeElement && document.activeElement.id) === 'vt', 'microfone mudo: abre o teclado sozinho');
+  await p.keyboard.press('Escape');
+
   // se o aparelho não ouvir a voz, o teclado abre sozinho
   await p.addInitScript(() => { Object.defineProperty(window, 'SpeechRecognition', { value: undefined, configurable: true }); Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined, configurable: true }); });
   await p.reload(); await p.waitForTimeout(500); await p.goto(URL + '#/estante'); await p.waitForTimeout(400);
@@ -95,7 +112,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
 
   // backup e remoção de exemplos
   await p.goto(URL + '#/perfil'); await p.click('#exp'); const json = await p.inputValue('#bk'); await p.click('#cx');
-  ok(JSON.parse(json).books.length === 12, 'backup tem os 12 livros');
+  const bj = JSON.parse(json); ok((bj.data || bj).books.length === 12, 'backup tem os 12 livros');
   await p.click('#rmsamples'); await p.click('#ask button[value=ok]'); await p.waitForTimeout(300);
   ok((await S()).books.length === 1, 'remover exemplos mantém o que foi criado');
   await p.click('#imp'); await p.fill('#bkt', json); await p.click('#bkgo'); await p.click('#ask button[value=ok]'); await p.waitForTimeout(400);
