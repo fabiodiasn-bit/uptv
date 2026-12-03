@@ -1,24 +1,44 @@
 # Livros da Giovanna
 
-App minimalista para registrar suas leituras: histórico durante a leitura, resenha e nota (0–5 estrelas, com meia estrela) ao concluir, e um perfil com foto, nome e top 5 favoritos.
+Diário de leituras **privado**: estante em carrosséis, histórico de leitura, resenhas com nota de 0 a 5 estrelas (com meia estrela), publicações, jornal editável e perfil com foto. Tudo fica salvo no aparelho, sem conta e sem servidor.
 
-## Como rodar
+## Rodar
 ```bash
-npm start        # abre em http://localhost:3000
-PORT=8080 npm start
+npm start            # http://localhost:3000   (PORT=8080 npm start para trocar a porta)
 ```
-Precisa apenas do Node 16+ (sem `npm install`). Também funciona abrindo `index.html` direto no navegador.
+Só precisa do Node 16+, sem `npm install`. Também funciona abrindo `Livros-da-Giovanna.html` com dois cliques (versão em arquivo único).
 
-## Recursos
-- Abre direto na Estante; publicações, salvos e jornal editável no perfil e na estante
-- Estante compacta em carrosséis; clique na capa para ampliar (sinopse e sumário)
-- Capas buscadas na internet (Google Livros e Open Library) e guardadas no app; ou envie a sua
-- Perfil com foto em moldura de renda, destaques e estatísticas
-- PIN opcional para esconder o app ao abrir (não criptografa os dados)
-- Já vem com livros e publicações de exemplo (removíveis em Perfil → Seus dados)
+## Instalar no celular (ícone na tela inicial)
+O app é um PWA: precisa estar publicado em **HTTPS** (veja "Publicar").
+- **iPhone (Safari):** abrir o endereço → botão Compartilhar → **Adicionar à Tela de Início**.
+- **Android (Chrome):** abrir o endereço → menu ⋮ → **Instalar app** (ou "Adicionar à tela inicial").
 
-## Dados
-Ficam no `localStorage` do navegador. Use **Perfil → Exportar backup** para guardar ou levar seus dados a outro aparelho (**Importar backup**).
+O conjunto de ícones está em `icons/` (veja `icons/preview.png`). Depois da primeira abertura, o app funciona **sem internet**.
+
+## Publicar
+Basta hospedar estes arquivos, em qualquer hospedagem estática com HTTPS: `index.html`, `style.css`, `app.js`, `manifest.webmanifest`, `sw.js` e a pasta `icons/`.
+- **Netlify / Cloudflare Pages / Vercel:** arrastar a pasta (ou o `.zip`) para o painel.
+- **GitHub Pages:** colocar os arquivos na raiz de um repositório próprio e ativar Pages.
+- Os caminhos são relativos, então funciona também dentro de uma subpasta.
+
+Para publicar uma versão nova para quem já instalou, troque o `VERSION` em `sw.js`.
+
+## Capas
+O app busca a capa de cada livro na internet (Google Livros e, se não achar, Open Library) e guarda uma cópia reduzida no próprio aparelho, então elas continuam aparecendo sem internet. Dá para enviar uma capa própria em **Editar livro → Enviar capa**. Os 3 livros de exemplo têm uma capa ilustrada de reserva.
+
+## Privacidade
+- Os dados ficam no `localStorage` do navegador. Use **Perfil → Seus dados → Exportar backup** de tempos em tempos (ou para levar tudo a outro aparelho).
+- O **PIN** (Perfil → Editar perfil) esconde o app ao abrir. Ele **não criptografa** os dados: quem usar o mesmo navegador consegue ver o armazenamento.
+- O app só se conecta à internet para buscar capas e baixar a fonte (Inter).
 
 ## Estrutura
-`Livros-da-Giovanna.html` (versão em arquivo único) · `index.html` · `style.css` · `app.js` · `server.js`
+| Arquivo | Para quê |
+| --- | --- |
+| `index.html`, `style.css`, `app.js` | o app |
+| `manifest.webmanifest`, `sw.js`, `icons/` | instalação no celular e uso offline |
+| `server.js` | servidor local simples (`npm start`) |
+| `build.js` | gera `Livros-da-Giovanna.html` (`npm run build`) |
+| `tools/make-icons.js` | regenera os ícones (`npm run icons`, precisa do `playwright`) |
+| `tests/smoke.js` | teste automático opcional (precisa do `playwright`) |
+
+Depois de mudar `index.html`, `style.css` ou `app.js`, rode `npm run build` para atualizar o arquivo único.

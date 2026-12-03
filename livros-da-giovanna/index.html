@@ -3,8 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f1e6d1">
 <title>Livros da Giovanna</title>
+<meta name="description" content="Diário de leituras privado: estante, resenhas, notas e perfil.">
+<meta name="theme-color" content="#f1e6d1">
+<meta name="color-scheme" content="light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Livros">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<!--pwa-->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<!--/pwa-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -12,10 +24,11 @@
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<noscript><p style="padding:24px;font:16px sans-serif">Este app precisa de JavaScript para funcionar.</p></noscript>
 <dialog id="dlg"></dialog>
 <dialog id="ask"></dialog>
 <dialog id="zoom" class="zoom" aria-label="Capa do livro"></dialog>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="app.js"></script>
 </body>

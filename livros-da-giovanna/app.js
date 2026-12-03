@@ -159,7 +159,7 @@ function loadImg(url, cors) {
 async function cacheImg(url) {
   let i = await loadImg(url, true);
   if (i && i.naturalWidth >= 60) {
-    try { const s = Math.min(1, 360 / i.naturalWidth), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * s); c.height = Math.round(i.naturalHeight * s); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .82); } catch { return url; }
+    try { const s = Math.min(1, 280 / i.naturalWidth), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * s); c.height = Math.round(i.naturalHeight * s); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .78); } catch { return url; }
   }
   i = await loadImg(url, false);
   return i && i.naturalWidth >= 60 ? url : null;
@@ -228,12 +228,6 @@ const MASCOTS = {
 };
 const mascotSvg = k => MASCOTS[k] ? `<svg viewBox="0 0 100 100" aria-hidden="true">${MASCOTS[k].svg}</svg>` : '';
 const decor = () => (db.profile.stickers || []).slice(0, 4).map((g, i) => `<span class="deco d${i}" aria-hidden="true">${esc(g)}</span>`).join('');
-function companion(read, reading, goal) {
-  const p = db.profile; if (!p.mascot || !MASCOTS[p.mascot]) return '';
-  const n = (p.name || '').trim().split(' ')[0];
-  const msg = goal && read.length >= goal ? 'Meta batida! Que orgulho de você ✿' : reading[0] ? `Vamos continuar “${esc(reading[0].title)}”?` : read.length ? 'Que tal um livro novo? ✿' : 'Vamos começar uma leitura? ✿';
-  return `<div class="companion"><div class="bubble"><b>Oi${n ? ', ' + esc(n) : ''}!</b> ${msg}</div><span class="avatar mascot" style="background:${BG[p.bg || 0] || BG[0]}">${mascotSvg(p.mascot)}</span></div>`;
-}
 function pickerHTML(st, withPhoto) {
   return `<div class="pk-prev"><span id="pkprev"></span>${withPhoto ? `<div><button class="btn sm" type="button" id="pickph">Adicionar minha foto</button> <button class="link" type="button" id="rmph">remover foto</button><input type="file" id="phf" accept="image/*" hidden></div>` : ''}</div>
     <details class="pk-more" ${st.mascot && !st.photo ? 'open' : ''}><summary>Prefere um bichinho no lugar da foto? (opcional)</summary>
@@ -293,17 +287,6 @@ const newsText = () => (db.news.text || '').trim() || plain(NEWS[0] + ' ' + NEWS
 const clipHead = () => (db.news.clipHead || '').trim() || 'DIÁRIO DE LEITURAS';
 const clipText = () => (db.news.clipText || '').trim() || plain(NEWS[1]);
 const stampText = () => (db.news.stamp || '').trim() || 'sou um museu de tudo que já li e amei';
-function collage(kind) {
-  if (kind === 'hero') return clip('', 'right:150px;top:-26px;transform:rotate(5deg)', 'A HORA DA LEITURA', NEWS[0]) +
-    tape('b', 'left:34px;top:-6px;transform:rotate(-8deg)') +
-    scrib('wave', 'c', 'left:290px;top:104px;width:110px') + scrib('star', 'l', 'left:54%;top:118px;width:20px') +
-    scrib('zig', 'p', 'right:30px;bottom:-14px;width:74px;transform:rotate(-8deg)') + scrib('loop', 'b', 'right:44%;bottom:8px;width:70px;opacity:.8') +
-    tape('l', 'right:-18px;bottom:46px;transform:rotate(58deg);width:70px');
-  return clip('dark', 'right:30px;top:12px;transform:rotate(-4deg)', 'DIÁRIO DE LEITURAS', NEWS[1]) +
-    tape('b', 'left:22px;top:-6px;transform:rotate(-7deg)') + tape('c', 'right:12px;top:6px;transform:rotate(40deg);width:64px') +
-    scrib('ring', 'c', 'left:34%;top:30px;width:80px') + scrib('zig', 'p', 'left:48%;bottom:18px;width:70px') + scrib('star', 'k', 'left:40%;bottom:30px;width:22px');
-}
-
 /* ---------- views ---------- */
 const hashN = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const PAL = [['#a8774f','#6a4429'],['#8b5cf0','#4b2a9e'],['#b08968','#6f4a30'],['#7c4dde','#2e175f'],['#9c7a5b','#5a3b27'],['#a07cf5','#6b3fd0']];
@@ -335,7 +318,7 @@ const IC = {
 };
 
 /* ---------- peças sociais ---------- */
-let locked = false, unlocked = false, profTab = 'posts';
+let locked = false, profTab = 'posts';
 const soc = k => (db.social[k] = db.social[k] || { liked: false, saved: false, comments: [] });
 const dayTs = s => new Date(s + 'T12:00:00').getTime();
 function ago(t) {
@@ -438,7 +421,7 @@ function bookView(id) {
   const log = [...(b.log || [])].sort((x, y) => y.date.localeCompare(x.date) || y.id.localeCompare(x.id));
   const meta = [b.pages ? b.pages + ' páginas' : '', b.startedAt ? 'iniciado em ' + fmtD(b.startedAt, true) : '', b.status === 'read' && b.finishedAt ? 'concluído em ' + fmtD(b.finishedAt, true) : ''].filter(Boolean).join(' · ');
   return `${header()}<a class="back" href="#/estante">← Estante</a><main class="view">
-    <section class="card bookhead"><button class="coverbtn" data-zoom="${b.id}" aria-label="Ampliar a capa">${cover(b, 'lg')}<span class="hint">Ampliar</span></button><div>
+    <section class="card bookhead"><button class="coverbtn" data-zoom="${b.id}" aria-label="Ampliar a capa">${cover(b, 'lg')}</button><div>
       <span class="chip">${label}</span><h1>${esc(b.title)}</h1>
       ${b.author ? `<p class="by">${esc(b.author)}</p>` : ''}${meta ? `<p class="meta">${meta}</p>` : ''}
       <div class="actions">
@@ -520,6 +503,15 @@ function zoomBook(id) {
 zoomDlg.addEventListener('click', e => { if (e.target === zoomDlg) zoomDlg.close(); });
 
 /* ---------- carousel ---------- */
+let drag = null;
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.sx;
+  if (Math.abs(dx) > 5) { drag.moved = true; drag.tr._moved = true; drag.tr.classList.add('drag'); }
+  if (drag.moved) drag.tr.scrollLeft = drag.sl - dx;
+});
+addEventListener('pointerup', () => { if (drag) { drag.tr.classList.remove('drag'); drag = null; } });
+addEventListener('pointercancel', () => { if (drag) { drag.tr.classList.remove('drag'); drag = null; } });
 function initCarousels(root) {
   root.querySelectorAll('[data-car]').forEach(car => {
     const tr = $('.track', car), prev = $('.prev', car), next = $('.next', car);
@@ -532,19 +524,19 @@ function initCarousels(root) {
     prev.onclick = () => by(-1); next.onclick = () => by(1);
     tr.addEventListener('scroll', upd, { passive: true });
     tr.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); by(.4); } if (e.key === 'ArrowLeft') { e.preventDefault(); by(-.4); } });
-    // arrastar com o mouse
-    let down = false, sx = 0, sl = 0, moved = false;
-    tr.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button !== 0) return; down = true; moved = false; sx = e.clientX; sl = tr.scrollLeft; });
-    addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - sx; if (Math.abs(dx) > 5) { moved = true; tr.classList.add('drag'); } if (moved) tr.scrollLeft = sl - dx; });
-    addEventListener('pointerup', () => { if (!down) return; down = false; tr.classList.remove('drag'); });
-    tr.addEventListener('click', e => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+    tr.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button !== 0) return; drag = { tr, sx: e.clientX, sl: tr.scrollLeft, moved: false }; });
+    tr.addEventListener('click', e => { if (tr._moved) { e.preventDefault(); e.stopPropagation(); tr._moved = false; } }, true);
     new ResizeObserver(upd).observe(tr); upd();
   });
 }
 
 /* ---------- dialogs ---------- */
 const dlg = $('#dlg');
-function openDlg(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); return dlg; }
+function openDlg(html) {
+  dlg.innerHTML = html;
+  const h = dlg.querySelector('h2'); if (h) dlg.setAttribute('aria-label', h.textContent.trim());
+  if (!dlg.open) dlg.showModal(); return dlg;
+}
 function closeDlg() { if (dlg.open) dlg.close(); }
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 
@@ -733,7 +725,7 @@ function showLock() {
   $('#lpin', el).focus();
   $('#lf', el).onsubmit = async e => {
     e.preventDefault();
-    if (await hashPin($('#lpin', el).value) === db.profile.pin) { el.remove(); locked = false; unlocked = true; render(); if (!db.profile.welcomed) welcomeDialog(); }
+    if (await hashPin($('#lpin', el).value) === db.profile.pin) { el.remove(); locked = false; render(); if (!db.profile.welcomed) welcomeDialog(); }
     else { $('#lerr', el).textContent = 'PIN incorreto'; $('#lpin', el).value = ''; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
   };
 }
@@ -751,12 +743,12 @@ askDlg.addEventListener('click', e => { if (e.target === askDlg) askDlg.close('n
 /* ---------- backup (copiar ou baixar; importar arquivo ou texto) ---------- */
 function exportDialog() {
   const json = JSON.stringify(db, null, 2);
-  const d = openDlg(`<h2>Backup dos seus livros</h2><p class="muted" style="font-size:13px;margin:6px 0 0">Guarde este texto ou baixe o arquivo. Para restaurar, use “Importar backup”.</p>
+  const d = openDlg(`<h2>Backup dos seus livros</h2><p class="muted" style="font-size:13px;margin:6px 0 0">${window.LG_NO_DOWNLOAD ? 'Copie este texto e guarde onde preferir.' : 'Guarde este texto ou baixe o arquivo.'} Para restaurar, use “Importar backup”.</p>
     <label for="bk">Conteúdo do backup</label><textarea id="bk" readonly style="min-height:140px;font-size:12px;font-family:ui-monospace,Menlo,monospace">${esc(json)}</textarea>
-    <div class="actions"><button class="btn" id="bkcopy">Copiar</button><button class="btn ghost" id="bkdl">Baixar arquivo</button><button class="btn ghost" id="cx">Fechar</button></div>`);
+    <div class="actions"><button class="btn" id="bkcopy">Copiar</button>${window.LG_NO_DOWNLOAD ? '' : '<button class="btn ghost" id="bkdl">Baixar arquivo</button>'}<button class="btn ghost" id="cx">Fechar</button></div>`);
   $('#cx', d).onclick = closeDlg;
   $('#bkcopy', d).onclick = async () => { try { await navigator.clipboard.writeText(json); toast('Backup copiado'); } catch { $('#bk', d).select(); toast('Selecionei o texto: use Ctrl+C'); } };
-  $('#bkdl', d).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = `livros-da-giovanna-backup-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  if ($('#bkdl', d)) $('#bkdl', d).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = `livros-da-giovanna-backup-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 }
 function importDialog() {
   const d = openDlg(`<h2>Importar backup</h2><p class="muted" style="font-size:13px;margin:6px 0 0">Isto substitui os dados atuais.</p>
@@ -850,3 +842,11 @@ applySampleArt();
 if (db.profile.pin) showLock(); else render();
 findAllCovers();
 if (!db.profile.welcomed && !locked) welcomeDialog();
+// sincroniza se o app estiver aberto em outra aba/janela
+addEventListener('storage', e => { if (e.key === KEY && !locked) { db = load(); if (!dlg.open && !zoomDlg.open && !askDlg.open) render(); } });
+// pede ao navegador para não apagar os dados quando faltar espaço
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+// app instalável / funciona sem internet (só quando servido por http/https)
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && document.querySelector('link[rel=manifest]')) {
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}

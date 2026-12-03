@@ -1,8 +1,14 @@
 {
   "name": "livros-da-giovanna",
-  "version": "1.0.0",
-  "description": "Livros da Giovanna: diário de leituras com histórico, resenhas, notas e perfil.",
+  "version": "1.1.0",
+  "description": "Livros da Giovanna: diário de leituras privado com estante, resenhas, notas e perfil.",
   "private": true,
-  "scripts": { "start": "node server.js" },
+  "scripts": {
+    "start": "node server.js",
+    "build": "node build.js",
+    "build:artifact": "node build.js --artifact dist/artifact.html",
+    "icons": "node tools/make-icons.js",
+    "check": "node --check app.js && node --check sw.js && node --check build.js && node --check server.js"
+  },
   "engines": { "node": ">=16" }
 }
