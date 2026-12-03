@@ -675,8 +675,6 @@ html,body{overflow-x:hidden}
 .vtalk.on{background:#c2294a;border-color:#c2294a}
 .vtalk:disabled{opacity:.45}
 .vstat{min-height:1.3em;margin-top:10px;font-size:13px;color:var(--p700)}
-.vhelp{font-size:12.5px;line-height:1.5;color:var(--muted);margin:6px 0 0}
-.vnote{font-size:13.5px;margin:0 0 10px;color:var(--muted)}
 .bigmic{display:grid;justify-items:center;gap:10px;margin:18px 0 8px}
 .micbtn{width:104px;height:104px;border-radius:50%;border:0;background:linear-gradient(135deg,#8b5cf0,#4b2a9e);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 12px 26px rgba(75,42,158,.45);outline:3px dashed rgba(255,255,255,.55);outline-offset:-9px;transition:transform .2s}
 .micbtn:hover{transform:scale(1.05)}.micbtn:active{transform:scale(.96)}
@@ -684,12 +682,47 @@ html,body{overflow-x:hidden}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(194,41,74,.55)}100%{box-shadow:0 0 0 30px rgba(194,41,74,0)}}
 .miclabel{font-weight:600;font-size:15px;color:var(--p700);text-align:center}
 .voicehome{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:14px 0 4px;padding:16px;border-radius:6px;background:var(--noise),linear-gradient(135deg,#efe5ff,#fbe9f1);box-shadow:0 2px 3px rgba(61,38,24,.1),0 8px 16px rgba(61,38,24,.12);outline:2px dashed #b9a2ee;outline-offset:-8px}
-.vh-ic{flex:none;width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#8b5cf0,#4b2a9e);color:#fff;display:grid;place-items:center;box-shadow:0 6px 12px rgba(75,42,158,.4)}
-.vh-ic svg{width:26px;height:26px}
-.vh-t{flex:1;min-width:180px;display:grid;gap:2px}.vh-t b{font-size:16px;color:#3a1d85}.vh-t span{font-size:13px;color:var(--muted);line-height:1.4}
 .voicehome .btn{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,#7c4dde,#4b2a9e);border-color:#4b2a9e}
-.vmini{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 12px;border-radius:999px;border:0;background:linear-gradient(135deg,#7c4dde,#4b2a9e);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;min-height:32px}
-.vmini svg{width:15px;height:15px}
 .pickbook{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:10px 12px;border:2px dashed var(--kraft-d);border-radius:8px;background:var(--paper);cursor:pointer}
 .pickbook:hover{border-color:var(--p500)}
 .pickbook span{display:grid;line-height:1.3}.pickbook i{font-style:normal;font-size:12.5px;color:var(--muted)}
+
+
+/* ===== voz: versão enxuta e simétrica ===== */
+.voicebar{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.vtalk{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#7c4dde,#4b2a9e);border-color:#4b2a9e;color:#fff;min-height:40px}
+.vtalk.on{background:#c2294a;border-color:#c2294a}
+.vtalk svg{width:17px;height:17px}
+.vstat{min-height:1.2em;margin-top:8px;font-size:12.5px;color:var(--p700)}
+.vstat:empty{display:none}
+.micbtn{width:88px;height:88px}
+.bigmic{margin:14px 0 12px}
+.miclabel{font-size:14px}
+#vt{margin-top:2px}
+.pagerow{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px}
+.pagerow label{margin:0;font-size:13px}.pagerow input{width:110px;text-align:center}
+.actions.eq{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions.eq .btn{width:100%}
+.actions.eq .btn:first-child:nth-last-child(odd){grid-column:1/-1}
+.yb-actions{margin-left:auto;display:flex;gap:8px}
+.yb-actions .btn{min-height:40px}
+.bkactions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.bkactions .btn{width:100%;min-height:44px}
+.bk-full{grid-column:1/-1}
+.bk-link{grid-column:1/-1;justify-self:center;padding:4px 0}
+.fieldmic{position:relative}
+.fieldmic input{padding-right:48px}
+.fmic{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:linear-gradient(135deg,#7c4dde,#4b2a9e);color:#fff;display:grid;place-items:center;cursor:pointer}
+.fmic svg{width:17px;height:17px}
+@media (max-width:420px){.yb-actions .btn{padding:8px 12px}}
+
+/* ===== simetria: botões dos diálogos em colunas iguais; topo do livro centralizado no celular ===== */
+dialog .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+dialog .actions .btn{width:100%;margin:0!important}
+dialog .actions>:last-child:nth-child(odd){grid-column:1/-1;justify-self:stretch;text-align:center}
+dialog .actions>.link:last-child{justify-self:center;margin:0!important}
+@media (max-width:560px){
+  .bookhead{align-items:center;text-align:center}
+  .bookhead>div:last-child{width:100%;display:flex;flex-direction:column;align-items:center}
+  .bookhead .meta,.bookhead .by{text-align:center}
+}

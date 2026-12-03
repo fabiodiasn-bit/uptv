@@ -420,12 +420,11 @@ function libraryView() {
     ${masthead()}
     <section class="yearbar">
       <div class="yb-top"><button class="arrow" data-year="-1" aria-label="Ano anterior" ${year <= min ? 'disabled style="opacity:.3;cursor:default"' : ''}>‹</button><span class="y">${year}</span><button class="arrow" data-year="1" aria-label="Próximo ano" ${year >= max ? 'disabled style="opacity:.3;cursor:default"' : ''}>›</button>
-        <button class="btn sm" id="add" style="margin-left:auto">+ Livro</button></div>
+        <div class="yb-actions"><button class="btn sm vtalk" id="voicehome">${IC.mic} <span>Falar</span></button><button class="btn sm" id="add">+ Livro</button></div></div>
       <div class="ystats"><span><b>${read.length}</b> ${read.length === 1 ? 'lido' : 'lidos'}</span><span><b>${pages.toLocaleString('pt-BR')}</b> páginas</span><span><b>${a ? fmtR(a.toFixed(1)) : '—'}</b> nota média</span></div>
       ${goal ? `<div class="mgoal"><span>✿ Meta: ${read.length} de ${goal}</span><div class="gbar"><i style="width:${Math.min(100, read.length / goal * 100)}%"></i></div></div>` : ''}
     </section>
-    <section class="voicehome"><span class="vh-ic" aria-hidden="true">${IC.mic}</span><div class="vh-t"><b>Fale em vez de digitar</b><span>Conte o que você sentiu sobre o livro e o app escreve e organiza para você.</span></div><button class="btn" id="voicehome">${IC.mic} Falar sobre um livro</button></section>
-    ${reading.length ? `<section class="sec"><h2 class="sh"><span>Lendo agora</span></h2>${carousel(reading, b => slide(b, metaReading(b) + `<button class="vmini" data-voice="${b.id}" aria-label="Falar sobre ${esc(b.title)}">${IC.mic} Falar</button>`), 'Lendo agora')}</section>` : ''}
+    ${reading.length ? `<section class="sec"><h2 class="sh"><span>Lendo agora</span></h2>${carousel(reading, b => slide(b, metaReading(b)), 'Lendo agora')}</section>` : ''}
     <section class="sec"><h2 class="sh"><span>Lidos em ${year}</span></h2>
       ${read.length ? carousel(read, b => slide(b, metaRead(b)), 'Lidos em ' + year) : `<div class="empty">Nenhuma leitura concluída em ${year} ainda ✿</div>`}</section>
     ${want.length ? `<section class="sec"><h2 class="sh"><span>Para ler</span></h2>${carousel(want, b => slide(b), 'Para ler')}</section>` : ''}
@@ -442,12 +441,11 @@ function bookView(id) {
     <section class="card bookhead"><button class="coverbtn" data-zoom="${b.id}" aria-label="Ampliar a capa">${cover(b, 'lg')}</button><div>
       <span class="chip">${label}</span><h1>${esc(b.title)}</h1>
       ${b.author ? `<p class="by">${esc(b.author)}</p>` : ''}${meta ? `<p class="meta">${meta}</p>` : ''}
-      <div class="actions">
-        ${b.status === 'want' ? `<button class="btn" id="start">Começar a ler</button>` : ''}
-        ${b.status !== 'want' ? `<button class="btn vtalk-big" data-voice="${b.id}">${IC.mic} Falar sobre este livro</button>` : ''}
-        ${b.status === 'reading' ? `<button class="btn" id="finish">Concluí a leitura</button>` : ''}
-        <button class="btn ghost" data-zoom="${b.id}">Sinopse e sumário</button>
+      <div class="bkactions">
+        ${b.status === 'want' ? `<button class="btn bk-full" id="start">Começar a ler</button>` : `<button class="btn vtalk bk-full" data-voice="${b.id}">${IC.mic} <span>Falar sobre este livro</span></button>`}
+        ${b.status === 'reading' ? `<button class="btn ghost" id="finish">Concluí a leitura</button>` : `<button class="btn ghost" data-zoom="${b.id}">Sinopse e sumário</button>`}
         <button class="btn ghost" id="edit">Editar livro</button>
+        ${b.status === 'reading' ? `<button class="link bk-link" data-zoom="${b.id}">Ver sinopse e sumário</button>` : ''}
       </div></div></section>
 
     ${b.status === 'read' ? `<section class="card sec" style="margin-top:20px">
@@ -457,11 +455,10 @@ function bookView(id) {
 
     ${b.status === 'reading' ? `<section class="card" style="margin-top:20px">
       <h2 class="sh" style="font-size:20px"><span>Registrar leitura</span></h2>
-      <p class="vnote">Prefere falar? <button type="button" class="link" data-voice="${b.id}">Toque aqui e fale</button>: o app escreve e organiza para você.</p>
       ${b.pages ? `<div style="display:flex;justify-content:space-between;font-size:13px" class="muted"><span>${lastPage(b)} de ${b.pages} páginas</span><span>${pct(b)}%</span></div><div class="bar"><i style="width:${pct(b)}%"></i></div>` : ''}
       <form id="logf" class="quick" style="margin-top:18px">
         <div><label for="lp">Página</label><input id="lp" type="number" min="0" inputmode="numeric" placeholder="${lastPage(b) || ''}"></div>
-        <div><label for="ln">Como está sendo?</label><input id="ln" type="text" placeholder="Uma anotação, uma citação…"></div>
+        <div><label for="ln">Como está sendo?</label><div class="fieldmic"><input id="ln" type="text" placeholder="Uma anotação, uma citação…"><button type="button" class="fmic" data-voice="${b.id}" aria-label="Falar em vez de digitar">${IC.mic}</button></div></div>
         <button class="btn" type="submit">Registrar</button>
       </form></section>` : ''}
 
@@ -932,52 +929,56 @@ function organizeText(raw) {
   return t;
 }
 function voiceBarHTML(opts = {}) {
-  return `${opts.noTalk ? '' : `<div class="voicebar"><button type="button" class="btn vtalk" data-v="talk">${IC.mic} <span>Falar</span></button></div>`}
-    <div class="voicebar" style="margin-top:8px"><button type="button" class="btn ghost sm" data-v="fix">Organizar texto</button><button type="button" class="link" data-v="undo" hidden>Desfazer</button></div>
-    <div class="vstat" data-v="stat" role="status" aria-live="polite"></div>
-    <p class="vhelp">${SpeechRec ? 'Toque em <b>Falar</b> e conte com as suas palavras. Para pontuar, diga <i>vírgula</i>, <i>ponto final</i> ou <i>novo parágrafo</i>. Ao parar, o texto é organizado sozinho.' : 'Para falar em vez de digitar, toque no <b>microfone do teclado</b> do celular. Depois toque em <b>Organizar texto</b>.'}</p>`;
+  return `<div class="voicebar">${opts.noTalk ? '' : `<button type="button" class="btn sm vtalk" data-v="talk">${IC.mic} <span>Falar</span></button>`}<button type="button" class="link" data-v="fix">Organizar texto</button><button type="button" class="link" data-v="undo" hidden>Desfazer</button></div>
+    <div class="vstat" data-v="stat" role="status" aria-live="polite"></div>`;
 }
-// liga o ditado + organização a um campo de texto dentro de "root" (um diálogo)
+// liga o ditado + organização a um campo de texto dentro de "root" (um diálogo).
+// Se o aparelho não ouvir a voz, abre o teclado sozinho para ela usar o microfone dele.
 function attachVoice(root, ta, onState) {
   const q = s => root.querySelector(`[data-v="${s}"]`), big = q('talk') && q('talk').classList.contains('micbtn');
-  let r = null, orig = null, base = '';
+  let r = null, orig = null, base = '', t0 = 0, failed = false;
   const stat = t => { q('stat').textContent = t; };
+  const useKeyboard = () => { ta.focus(); stat('Toque no microfone do teclado e fale.'); };
   const setTalk = on => {
     const b = q('talk'); b.classList.toggle('on', on);
-    if (big) { const l = root.querySelector('[data-v="label"]'); if (l) l.textContent = on ? 'Ouvindo… toque para parar' : (SpeechRec ? 'Toque no microfone e fale' : 'Use o microfone do teclado'); }
+    if (big) { const l = root.querySelector('[data-v="label"]'); if (l) l.textContent = on ? 'Ouvindo… toque para parar' : 'Toque e fale'; }
     else b.innerHTML = on ? '<span class="recdot" aria-hidden="true"></span> <span>Parar</span>' : `${IC.mic} <span>Falar</span>`;
   };
   const fix = auto => {
     const before = ta.value, after = organizeText(before);
-    if (after === before) { if (!auto) toast('O texto já está organizado'); return; }
-    orig = before; ta.value = after; q('undo').hidden = false;
-    stat(auto ? 'Organizei o texto para você. Se preferir como você falou, toque em Desfazer.' : 'Texto organizado.');
+    if (after === before) { if (!auto) stat('O texto já está organizado.'); return; }
+    orig = before; ta.value = after; q('undo').hidden = false; stat('Texto organizado.');
   };
   q('fix').onclick = () => fix(false);
-  q('undo').onclick = () => { if (orig != null) { ta.value = orig; orig = null; q('undo').hidden = true; stat('Voltou ao texto original.'); } };
-  if (q('talk')) q('talk').onclick = () => {
+  q('undo').onclick = () => { if (orig != null) { ta.value = orig; orig = null; q('undo').hidden = true; stat('Voltou ao original.'); } };
+  const start = () => {
     if (r) { r.stop(); return; }
-    if (!SpeechRec) { ta.focus(); toast('Toque no microfone do teclado e fale'); stat('Seu navegador não ouve direto. Use o microfone do teclado e depois toque em Organizar texto.'); return; }
+    if (!SpeechRec) { useKeyboard(); return; }
     const rec = new SpeechRec(); rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;
-    base = ta.value; orig = null; q('undo').hidden = true; let fin = '';
+    base = ta.value; orig = null; q('undo').hidden = true; failed = false; t0 = Date.now(); let fin = '';
     rec.onresult = e => { let live = ''; for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else live += t; } ta.value = (base && !/\s$/.test(base) ? base + ' ' : base) + (fin + live).trim(); };
-    rec.onerror = e => { const m = { 'not-allowed': 'Permita o microfone para falar', 'service-not-allowed': 'A voz não está liberada neste aparelho. Use o microfone do teclado', 'no-speech': 'Não ouvi nada. Tente de novo', network: 'Falar precisa de internet' }[e.error]; toast(m || 'Não consegui ouvir. Use o microfone do teclado'); };
-    rec.onend = () => { r = null; setTalk(false); if (onState) onState(false); if (ta.value.trim() !== base.trim()) fix(true); else stat(''); };
-    try { rec.start(); } catch { toast('Não consegui ouvir agora'); return; }
-    r = rec; setTalk(true); if (onState) onState(true); stat('Estou ouvindo… pode falar');
+    rec.onerror = e => { failed = true; if (e.error === 'no-speech') stat('Não ouvi nada. Tente de novo.'); else useKeyboard(); }; // qualquer falha: cai no teclado
+    rec.onend = () => {
+      r = null; setTalk(false); if (onState) onState(false);
+      if (!failed && Date.now() - t0 < 1500 && ta.value.trim() === base.trim()) { useKeyboard(); return; } // terminou na hora, sem ouvir: aparelho sem suporte
+      if (ta.value.trim() !== base.trim()) fix(true); else if (!failed) stat('');
+    };
+    try { rec.start(); } catch { useKeyboard(); return; }
+    r = rec; setTalk(true); if (onState) onState(true); stat('Diga “vírgula”, “ponto final” ou “novo parágrafo” para pontuar.');
   };
+  if (q('talk')) q('talk').onclick = start;
   (root.closest && root.closest('dialog') || root).addEventListener('close', () => { try { r && r.stop(); } catch {} }, { once: true });
-  return { start: () => q('talk') && q('talk').click(), stop: () => { try { r && r.stop(); } catch {} }, listening: () => !!r };
+  return { start, stop: () => { try { r && r.stop(); } catch {} }, listening: () => !!r, keyboard: useKeyboard };
 }
-// "Falar sobre o livro": diálogo com microfone grande, texto editável e salvar no histórico ou na resenha
+// "Falar sobre o livro": microfone, texto editável e salvar no histórico ou na resenha
 function voiceNoteDialog(id, opts = {}) {
   const b = getBook(id); if (!b) return;
-  const d = openDlg(`<form id="vf"><h2>Falar sobre o livro</h2><p class="muted" style="margin:2px 0 0;font-size:15px"><b>${esc(b.title)}</b></p>
-    <div class="bigmic"><button type="button" class="micbtn" data-v="talk" aria-label="Tocar para falar ou parar">${IC.micBig}</button><div class="miclabel" data-v="label">${SpeechRec ? 'Toque no microfone e fale' : 'Use o microfone do teclado'}</div></div>
-    <label for="vt">Sua anotação (você pode editar)</label><textarea id="vt" style="min-height:150px" placeholder="O que você achou, sentiu ou pensou…"></textarea>
+  const d = openDlg(`<form id="vf"><h2>Falar sobre o livro</h2><p class="muted" style="margin:2px 0 0;font-size:15px">${esc(b.title)}</p>
+    <div class="bigmic"><button type="button" class="micbtn" data-v="talk" aria-label="Tocar para falar ou parar">${IC.micBig}</button><div class="miclabel" data-v="label">Toque e fale</div></div>
+    <textarea id="vt" aria-label="Sua anotação" style="min-height:130px" placeholder="O que você achou, sentiu ou pensou…"></textarea>
     ${voiceBarHTML({ noTalk: true })}
-    <div class="two"><div><label for="vp">Página (opcional)</label><input id="vp" type="number" min="0" inputmode="numeric" placeholder="${lastPage(b) || ''}"></div><div></div></div>
-    <div class="actions"><button class="btn" type="submit">Salvar no histórico</button>${b.status === 'read' ? '<button class="btn ghost" type="button" id="vrev">Colocar na resenha</button>' : ''}<button class="btn ghost" type="button" id="cx">Cancelar</button></div></form>`);
+    <div class="pagerow"><label for="vp">Página (opcional)</label><input id="vp" type="number" min="0" inputmode="numeric" placeholder="${lastPage(b) || ''}"></div>
+    <div class="actions eq"><button class="btn" type="submit">Salvar no histórico</button>${b.status === 'read' ? '<button class="btn ghost" type="button" id="vrev">Colocar na resenha</button>' : ''}<button class="btn ghost" type="button" id="cx">Cancelar</button></div></form>`);
   const ta = $('#vt', d), voice = attachVoice(d, ta);
   $('#cx', d).onclick = closeDlg;
   const text = () => { voice.stop(); return ta.value.trim(); };
@@ -988,7 +989,7 @@ function voiceNoteDialog(id, opts = {}) {
     b.log = b.log || []; b.log.push({ id: uid(), date: today(), ts: Date.now(), page: Number($('#vp', d).value) || 0, note: t });
     save(); closeDlg(); if (location.hash !== '#/livro/' + id) location.hash = '#/livro/' + id; else render(); toast('Salvo no histórico ✿');
   };
-  if (opts.auto && SpeechRec) setTimeout(() => { if (d.open && !voice.listening()) voice.start(); }, 350);
+  if (opts.auto) { if (SpeechRec) setTimeout(() => { if (d.open && !voice.listening()) voice.start(); }, 350); else voice.keyboard(); } // sem voz no aparelho: já abre o teclado
 }
 function pickVoiceBook() {
   const reading = db.books.filter(b => b.status === 'reading'), pool = reading.length ? reading : db.books.filter(b => b.status !== 'want');

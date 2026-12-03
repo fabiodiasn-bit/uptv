@@ -59,7 +59,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
 
   // voz nos livros: faixa na estante, falar sobre o livro e salvar no histórico
   await p.goto(URL + '#/estante'); await p.waitForTimeout(400);
-  ok(await p.locator('.voicehome').isVisible() && await p.locator('.vmini').count() >= 1, 'comandos de voz à vista na estante');
+  ok(await p.locator('#voicehome').isVisible(), 'botão Falar à vista na estante');
   await p.click('#voicehome'); await p.locator('.pickbook').first().click(); await p.waitForTimeout(900);
   ok(await p.locator('.micbtn').isVisible(), 'abre o diálogo com microfone grande');
   await p.click('.micbtn'); await p.waitForTimeout(300); // (já estava ouvindo: para)
@@ -71,6 +71,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
   ok((await org('ééé eu eu eu gostei muito do livro vírgula né ponto final')) === 'Eu gostei muito do livro.', 'organizador: hesitações, repetições e pontuação falada');
   ok((await org('eu acho que eu acho que a história é boa')) === 'Eu acho que a história é boa.', 'organizador: frases repetidas');
   ok((await org('gostei novo parágrafo o final foi triste')) === 'Gostei.\n\nO final foi triste.', 'organizador: novo parágrafo');
+
+  // se o aparelho não ouvir a voz, o teclado abre sozinho
+  await p.addInitScript(() => { Object.defineProperty(window, 'SpeechRecognition', { value: undefined, configurable: true }); Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined, configurable: true }); });
+  await p.reload(); await p.waitForTimeout(500); await p.goto(URL + '#/estante'); await p.waitForTimeout(400);
+  await p.click('#voicehome'); await p.locator('.pickbook').first().click(); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => document.activeElement && document.activeElement.id) === 'vt', 'sem reconhecimento de voz: abre o teclado sozinho');
+  await p.keyboard.press('Escape');
 
   // animação de entrada dos livros
   await p.evaluate(() => { location.hash = '#/perfil'; }); await p.evaluate(() => { location.hash = '#/estante'; }); await p.waitForTimeout(100);

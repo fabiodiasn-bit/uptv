@@ -27,11 +27,11 @@ Para publicar uma versão nova para quem já instalou, troque o `VERSION` em `sw
 O app busca a capa de cada livro na internet (Google Livros e, se não achar, Open Library) e guarda uma cópia reduzida no próprio aparelho, então elas continuam aparecendo sem internet. Dá para enviar uma capa própria em **Editar livro → Enviar capa**. Os 3 livros de exemplo têm uma capa ilustrada de reserva.
 
 ## Falar em vez de digitar
-- **Estante:** a faixa roxa "Fale em vez de digitar" e o botão **Falar** em cada livro "Lendo agora". Também no **+** e na página do livro.
+- **Estante:** o botão **Falar**, ao lado de **+ Livro**. Também no **+**, na página do livro e dentro do campo "Como está sendo?".
 - O app ouve (reconhecimento de voz do navegador, em português), escreve e **organiza o texto sozinho**: tira "ééé", "né" e palavras repetidas, pontua, separa frases e parágrafos. Dá para **Desfazer**.
 - Pontuação falada: *vírgula*, *ponto final*, *ponto de interrogação*, *ponto de exclamação*, *novo parágrafo*.
 - A organização é por regras, não por inteligência artificial: ela não entende o contexto nem reescreve o sentido.
-- Sem reconhecimento de voz no aparelho (por exemplo, app instalado no iPhone), o app orienta a usar o microfone do teclado e ainda organiza o texto.
+- Se o aparelho não ouvir a voz (por exemplo, app instalado no iPhone), o app abre o teclado sozinho para ela usar o microfone dele, e o botão Organizar texto continua funcionando.
 
 ## Privacidade
 - Os dados ficam no `localStorage` do navegador. Use **Perfil → Seus dados → Exportar backup** de tempos em tempos (ou para levar tudo a outro aparelho).
