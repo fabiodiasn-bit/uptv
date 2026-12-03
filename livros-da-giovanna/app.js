@@ -12,8 +12,8 @@ let db = load();
 let year = new Date().getFullYear();
 
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.books)) return { profile: { name: '', bio: '', photo: '', favorites: [], ...d.profile }, books: d.books, seeded: !!d.seeded, posts: d.posts || [], social: d.social || {}, coverRetry: !!d.coverRetry, postsSeeded: !!d.postsSeeded, news: d.news || {}, feedback: d.feedback || [] }; } catch {}
-  return { profile: { name: '', bio: '', photo: '', favorites: [] }, books: [], seeded: false, posts: [], social: {}, coverRetry: false, postsSeeded: false, news: {}, feedback: [] };
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.books)) return { profile: { name: '', bio: '', photo: '', favorites: [], ...d.profile }, books: d.books, seeded: !!d.seeded, posts: d.posts || [], social: d.social || {}, coverRetry: !!d.coverRetry, postsSeeded: !!d.postsSeeded, news: d.news || {} }; } catch {}
+  return { profile: { name: '', bio: '', photo: '', favorites: [] }, books: [], seeded: false, posts: [], social: {}, coverRetry: false, postsSeeded: false, news: {} };
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { toast('Não foi possível salvar: armazenamento cheio.'); } }
 let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2400); }
@@ -485,7 +485,6 @@ function profileView() {
     <div class="ptabs" role="tablist">${[['posts', 'Publicações'], ['saved', 'Salvos'], ['year', 'Ano a ano']].map(([k, l]) => `<button role="tab" data-ptab="${k}" aria-selected="${profTab === k}">${l}</button>`).join('')}</div>
     <div class="ptab">${tab}</div>
     ${installCard()}
-    ${feedbackCard()}
     <section class="sec"><h2 class="sh"><span>Seus dados</span></h2><div class="card">
       <p class="muted" style="margin:0;font-size:13px;max-width:52ch">Tudo fica salvo só neste aparelho e neste navegador. Exporte um backup de tempos em tempos, ou para levar seu perfil para outro aparelho.</p>
       <div class="actions" style="margin-top:16px"><button class="btn ghost sm" id="exp">Exportar backup</button><button class="btn ghost sm" id="imp">Importar backup</button>${db.books.some(b => b.sample) ? '<button class="btn danger sm" id="rmsamples">Remover livros de exemplo</button>' : ''}</div></div></section>
@@ -748,18 +747,18 @@ function showLock() {
 }
 
 /* ---------- mensagem de boas-vindas (primeira vez) ---------- */
-const APP_VERSION = '1.2.0';
 const TIO = {
   title: 'Parabéns, Giovanna!',
   lines: [
     'Olha só o que você fez: um aplicativo de verdade, só seu, cheio de cor, de renda e de personalidade. Que ideia criativa! Que capricho!',
-    'Esta estante é sua. Use bastante: leia, anote, dê estrelas, escreva o que sentiu a cada página. Cada livro vira uma lembrança bonita.',
-    'E tem um pedido do titio: se aparecer algum erro, ou se você tiver uma opinião, uma ideia, qualquer coisa que queira mudar, anote em <b>Perfil → Opiniões e erros</b>. Escreva tudo, do seu jeito, sem medo. O titio quer ler cada palavra.',
-    'Você tem muito talento. Continue criando, continue lendo, continue sendo você.'
+    'Agora é a hora de aproveitar. Leia bastante, muitos livros, e vá enchendo esta estante de histórias.',
+    'Em cada livro que você ler, escreva o que viveu: o que achou, o que sentiu, o que te fez rir, chorar ou pensar. Enquanto lê, anote no histórico do livro. Quando terminar, escreva a sua resenha e dê as estrelas. Coloque as suas opiniões e as suas sensações, do seu jeito.',
+    'Daqui a um tempo, você vai olhar para trás e ver cada leitura contada por você. Isso vai ser um tesouro.'
   ],
-  sign: 'Titio ama você ✿'
+  sign: 'Titio ama'
 };
-function showTio(done) {
+const TIO_VERSION = 'v2';
+function showTio(done, preview = false) {
   document.getElementById('tio')?.remove();
   const el = document.createElement('div'); el.id = 'tio'; el.className = 'tio dots'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'tio-h');
   const colors = ['#f7a9c6', '#ffd27a', '#c3a6fa', '#fff4df', '#9266f5'], glyphs = ['✿', '✦', '★', '❀', '✧'];
@@ -773,50 +772,17 @@ function showTio(done) {
       <p class="tio-sign" style="animation-delay:${(1 + n * 1.5).toFixed(1)}s">${TIO.sign}</p></div>
       <div class="tio-foot"><button class="btn tio-go" style="animation-delay:${(2 + n * 1.5).toFixed(1)}s">Começar</button></div></div>`;
   document.body.appendChild(el);
+  if (!preview) { db.profile.tioMsg = TIO_VERSION; save(); } // só aparece na primeira vez
   const go = $('.tio-go', el);
   el.addEventListener('click', e => { if (e.target !== go) el.classList.add('all'); }); // tocar em qualquer lugar mostra tudo
   setTimeout(() => { if (el.isConnected) go.focus({ preventScroll: true }); }, (2 + n * 1.5) * 1000 + 400);
-  go.onclick = () => { db.profile.tioSeen = true; save(); el.classList.add('bye'); setTimeout(() => { el.remove(); if (done) done(); }, 350); };
+  go.onclick = () => { el.classList.add('bye'); setTimeout(() => { el.remove(); if (done) done(); }, 350); };
 }
 function startFlow() {
   const next = () => { if (!db.profile.welcomed) welcomeDialog(); };
-  if (!db.profile.tioSeen) showTio(next); else next();
+  const preview = /[?&]previa\b/.test(location.search); // endereço com ?previa mostra a mensagem sem marcá-la como vista
+  if (preview || db.profile.tioMsg !== TIO_VERSION) showTio(next, preview); else next();
 }
-
-/* ---------- opiniões e erros ---------- */
-const FB_KINDS = { erro: 'Erro', opiniao: 'Opinião', ideia: 'Ideia', auto: 'Erro automático' };
-function feedbackText() {
-  const lines = db.feedback.slice().sort((a, b) => a.ts - b.ts).map(f => `• [${new Date(f.ts).toLocaleDateString('pt-BR')}] ${FB_KINDS[f.kind] || 'Nota'}: ${f.text}`);
-  return `Opiniões e erros — Livros da Giovanna (v${APP_VERSION})\nAparelho: ${navigator.userAgent.slice(0, 110)}\n\n${lines.join('\n') || '(nada anotado ainda)'}`;
-}
-function feedbackCard() {
-  const items = db.feedback.slice().sort((a, b) => b.ts - a.ts);
-  return `<section class="sec"><h2 class="sh"><span>Opiniões e erros</span></h2><div class="card">
-    <p style="margin:0;font-size:14px">Achou um erro, teve uma ideia ou tem uma opinião? Anote aqui, do seu jeito, e mande tudo para o titio ler.</p>
-    <div class="actions"><button class="btn sm" id="fbadd">Escrever</button>${items.length ? '<button class="btn ghost sm" id="fbcopy">Copiar tudo</button><button class="btn ghost sm" id="fbwa">Enviar no WhatsApp</button>' : ''}</div>
-    ${items.length ? `<ul class="fblist">${items.map(f => `<li><div class="fbh"><span class="chip">${FB_KINDS[f.kind] || 'Nota'}</span><span class="pc">${ago(f.ts)}</span><button class="x" data-delfb="${f.id}" aria-label="Apagar anotação">✕</button></div><p>${esc(f.text)}</p></li>`).join('')}</ul>` : ''}
-    <p class="pc" style="margin:14px 0 0"><button class="link" id="tiorev" type="button">Rever a mensagem do titio</button></p></div></section>`;
-}
-function feedbackDialog() {
-  let kind = 'opiniao';
-  const d = openDlg(`<form id="ff2"><h2>Anotar</h2><p class="muted" style="margin:4px 0 0;font-size:13px">Escreva tudo, sem medo ✿</p>
-    <div class="tabs" role="tablist" style="margin:16px 0 4px">${['erro', 'opiniao', 'ideia'].map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === kind}">${FB_KINDS[k]}</button>`).join('')}</div>
-    <label for="fbt">O que aconteceu, o que você achou ou o que você imaginou?</label><textarea id="fbt" maxlength="1200" style="min-height:130px" required></textarea>
-    <div class="actions"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" id="cx">Cancelar</button></div></form>`);
-  d.querySelectorAll('[data-k]').forEach(t => t.onclick = () => { kind = t.dataset.k; d.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-selected', x === t)); });
-  $('#cx', d).onclick = closeDlg; $('#fbt', d).focus();
-  $('#ff2', d).onsubmit = e => { e.preventDefault(); const text = $('#fbt', d).value.trim(); if (!text) return; db.feedback.push({ id: uid(), ts: Date.now(), kind, text }); save(); closeDlg(); render(); toast('Anotado ✿'); };
-}
-// erros inesperados do app entram sozinhos na lista, para ela só precisar enviar
-function logAutoError(msg) {
-  msg = String(msg || '').slice(0, 300);
-  if (!msg || /ResizeObserver/.test(msg) || db.feedback.some(f => f.auto && f.text === msg)) return;
-  db.feedback.push({ id: uid(), ts: Date.now(), kind: 'auto', text: msg, auto: true });
-  const autos = db.feedback.filter(f => f.auto); if (autos.length > 20) db.feedback = db.feedback.filter(f => f !== autos[0]);
-  save();
-}
-addEventListener('error', e => logAutoError(e.message + (e.filename ? ` (${e.filename.split('/').pop()}:${e.lineno})` : '')));
-addEventListener('unhandledrejection', e => logAutoError('Promessa rejeitada: ' + ((e.reason && e.reason.message) || e.reason)));
 
 /* ---------- confirmação própria (substitui confirm()) ---------- */
 const askDlg = $('#ask');
@@ -897,11 +863,6 @@ function bind() {
     save(); render(); toast('Exemplos removidos');
   });
   on('#installbtn', async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch {} deferredInstall = null; render(); });
-  on('#fbadd', feedbackDialog);
-  on('#fbcopy', async () => { try { await navigator.clipboard.writeText(feedbackText()); toast('Copiado! Agora é só colar na conversa'); } catch { toast('Não consegui copiar'); } });
-  on('#fbwa', () => { let t = feedbackText(); if (t.length > 3000) t = t.slice(0, 3000) + '\n(…cortado: use Copiar tudo)'; window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener'); });
-  on('#tiorev', () => showTio(() => render()));
-  app.querySelectorAll('[data-delfb]').forEach(b => b.onclick = async () => { if (!await askConfirm('Apagar esta anotação?', 'Apagar')) return; db.feedback = db.feedback.filter(f => f.id !== b.dataset.delfb); save(); render(); });
   on('#exp', exportDialog);
   on('#imp', importDialog);
   const lf = $('#logf', app);

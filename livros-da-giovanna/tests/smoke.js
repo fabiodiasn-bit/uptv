@@ -42,11 +42,6 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
   await p.click('.mh-wrap'); await p.fill('#nt', 'JORNAL TESTE'); await p.click('#nf button[type=submit]'); await p.waitForTimeout(300);
   ok((await p.locator('.mh-top span').first().textContent()) === 'JORNAL TESTE', 'jornal editável');
 
-  // opiniões e erros
-  await p.goto(URL + '#/perfil'); await p.click('#fbadd'); await p.fill('#fbt', 'Teste de opinião'); await p.click('#ff2 button[type=submit]'); await p.waitForTimeout(300);
-  ok((await S()).feedback.some(x => x.text === 'Teste de opinião'), 'anotar opinião');
-  ok((await p.evaluate(() => feedbackText())).includes('Teste de opinião'), 'texto de envio inclui a opinião');
-
   // PIN
   await p.goto(URL + '#/perfil'); await p.click('#editp'); await p.fill('#pp', '2468'); await p.click('#pf button[type=submit]'); await p.waitForTimeout(400);
   await p.reload(); await p.waitForTimeout(400);
