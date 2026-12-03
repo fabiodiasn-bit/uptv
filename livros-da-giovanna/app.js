@@ -305,6 +305,21 @@ function carousel(items, render, label) {
 const metaRead = b => `<div class="smeta">${b.rating > 0 ? stars(b.rating) : '<span></span>'}<span>${fmtD(b.finishedAt)}</span></div>`;
 const metaReading = b => b.pages ? `<div class="bar"><i style="width:${pct(b)}%"></i></div><div class="smeta"><span>${pct(b)}%</span><span>pág. ${lastPage(b)}/${b.pages}</span></div>` : (lastPage(b) ? `<div class="smeta"><span>pág. ${lastPage(b)}</span></div>` : '');
 
+/* ---------- instalar no celular ---------- */
+let deferredInstall = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const canInstallHere = () => /^https?:$/.test(location.protocol) && !!document.querySelector('link[rel=manifest]') && !isStandalone();
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; if (!locked && location.hash === '#/perfil' && !dlg.open) render(); });
+addEventListener('appinstalled', () => { deferredInstall = null; toast('App instalado ✿'); if (!locked) render(); });
+function installCard() {
+  if (!canInstallHere()) return '';
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const how = deferredInstall ? '<button class="btn" id="installbtn">Instalar app</button>'
+    : ios ? '<p class="muted" style="margin:0;font-size:14px">No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta) e depois em <b>Adicionar à Tela de Início</b>.</p>'
+    : '<p class="muted" style="margin:0;font-size:14px">No menu do navegador (<b>⋮</b>), escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</p>';
+  return `<section class="sec"><h2 class="sh"><span>Instalar no celular</span></h2><div class="card"><p style="margin:0 0 12px;font-size:14px">Coloque o ícone na tela inicial e abra o app como qualquer outro. Depois da primeira vez ele funciona sem internet.</p>${how}</div></section>`;
+}
+
 /* ---------- ícones ---------- */
 const IC = {
   home: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>',
@@ -469,6 +484,7 @@ function profileView() {
     ${favs.length ? `<section class="sec"><h2 class="sh"><span>Destaques</span></h2>${carousel(favs, (b, i) => slide(b, '', i + 1), 'Destaques')}</section>` : ''}
     <div class="ptabs" role="tablist">${[['posts', 'Publicações'], ['saved', 'Salvos'], ['year', 'Ano a ano']].map(([k, l]) => `<button role="tab" data-ptab="${k}" aria-selected="${profTab === k}">${l}</button>`).join('')}</div>
     <div class="ptab">${tab}</div>
+    ${installCard()}
     <section class="sec"><h2 class="sh"><span>Seus dados</span></h2><div class="card">
       <p class="muted" style="margin:0;font-size:13px;max-width:52ch">Tudo fica salvo só neste aparelho e neste navegador. Exporte um backup de tempos em tempos, ou para levar seu perfil para outro aparelho.</p>
       <div class="actions" style="margin-top:16px"><button class="btn ghost sm" id="exp">Exportar backup</button><button class="btn ghost sm" id="imp">Importar backup</button>${db.books.some(b => b.sample) ? '<button class="btn danger sm" id="rmsamples">Remover livros de exemplo</button>' : ''}</div></div></section>
@@ -808,6 +824,7 @@ function bind() {
     db.posts = db.posts.filter(p => !p.sample); db.postsSeeded = true;
     save(); render(); toast('Exemplos removidos');
   });
+  on('#installbtn', async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch {} deferredInstall = null; render(); });
   on('#exp', exportDialog);
   on('#imp', importDialog);
   const lf = $('#logf', app);

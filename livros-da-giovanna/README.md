@@ -39,6 +39,7 @@ O app busca a capa de cada livro na internet (Google Livros e, se não achar, Op
 | `server.js` | servidor local simples (`npm start`) |
 | `build.js` | gera `Livros-da-Giovanna.html` (`npm run build`) |
 | `tools/make-icons.js` | regenera a logomarca e os ícones (`npm run icons`, precisa do `playwright`) |
+| `tools/make-install-card.js` | gera o cartão de instalação com QR code (precisa de `playwright` e `qrcode`) |
 | `tests/smoke.js` | teste automático opcional (precisa do `playwright`) |
 
 Depois de mudar `index.html`, `style.css` ou `app.js`, rode `npm run build` para atualizar o arquivo único.
