@@ -13,7 +13,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
   const p = await ctx.newPage();
   p.on('pageerror', e => errs.push(e.message));
   // internet simulada: Google Livros + imagem de capa
-  await p.route('**/www.googleapis.com/books/**', r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ items: [{ volumeInfo: { imageLinks: { thumbnail: 'http://books.google.com/books/content?id=X&zoom=1&edge=curl' } } }] }) }));
+  await p.route('**/www.googleapis.com/books/**', r => {
+    const q = decodeURIComponent(new globalThis.URL(r.request().url()).searchParams.get('q') || '');
+    const m = q.match(/intitle:(.*?)(?: inauthor:(.*))?$/), title = m ? m[1] : '', author = m && m[2] ? m[2] : '';
+    r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ items: [{ volumeInfo: { title, authors: author ? [author] : [], language: 'pt', description: `<p>Sinopse de teste para ${title}, com texto suficiente para valer.</p>`, imageLinks: { thumbnail: 'http://books.google.com/books/content?id=X&zoom=1&edge=curl' } } }] }) });
+  });
   await p.route('**/books.google.com/**', r => r.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="300" height="450" fill="#c97b5a"/></svg>' }));
   await p.route('**/openlibrary.org/**', r => r.abort());
   const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('leituras:v1')));
@@ -26,6 +30,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
   ok(await p.locator('.yearbar').count() === 1, 'abre direto na estante');
   ok(await p.locator('.tabin a, .tabin .plus').count() === 3, 'menu com 3 botões');
   ok((await S()).books.filter(x => x.cover && x.cover.startsWith('data:image/jpeg')).length === 11, 'capas da internet baixadas e guardadas');
+  ok((await S()).books.find(x => x.title === 'Dom Casmurro').synopsis.startsWith('Já mais velho'), 'não troca a sinopse que já existe');
 
   // carrossel: setas e arrastar com o mouse
   const tr = p.locator('.track').nth(1), before = await tr.evaluate(e => e.scrollLeft);
@@ -39,6 +44,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) f
   // novo livro, publicação, salvar, jornal
   await p.click('#newbtn'); await p.click('#cbook'); await p.fill('#bt', 'Livro de Teste'); await p.click('#bf button[type=submit]'); await p.waitForTimeout(300);
   ok((await p.locator('h1').textContent()) === 'Livro de Teste', 'criar livro');
+  await p.waitForTimeout(2500);
+  ok((await S()).books.find(x => x.title === 'Livro de Teste').synopsis === 'Sinopse de teste para Livro de Teste, com texto suficiente para valer.', 'livro novo: busca a sinopse na internet sozinha');
   await p.click('#newbtn'); await p.click('#cpost'); await p.fill('#ct', 'Nota do teste'); await p.click('#cf button[type=submit]'); await p.waitForTimeout(300);
   ok((await S()).posts.some(x => x.text === 'Nota do teste'), 'publicar nota');
   await p.goto(URL + '#/estante'); await p.waitForTimeout(300);

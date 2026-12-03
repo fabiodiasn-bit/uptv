@@ -26,6 +26,9 @@ Para publicar uma versão nova para quem já instalou, troque o `VERSION` em `sw
 ## Capas
 O app busca a capa de cada livro na internet (Google Livros e, se não achar, Open Library) e guarda uma cópia reduzida no próprio aparelho, então elas continuam aparecendo sem internet. Dá para enviar uma capa própria em **Editar livro → Enviar capa**. Os 3 livros de exemplo têm uma capa ilustrada de reserva.
 
+## Sinopse e capa automáticas
+Ao cadastrar um livro, o app procura **a sinopse em português** e a capa na internet: primeiro no Google Livros (que traz a descrição da editora) e, para a sinopse, na Wikipédia como reserva. Só preenche o que estiver vazio, mostra a fonte, e ela pode editar à vontade em Editar livro. Se não achar, o botão **Buscar a sinopse na internet** fica na janela da capa. Sem internet, o app tenta de novo na próxima abertura (até 5 vezes).
+
 ## Falar em vez de digitar
 - **Estante:** o botão **Falar**, ao lado de **+ Livro**. Também no **+**, na página do livro e dentro do campo "Como está sendo?".
 - O app ouve (reconhecimento de voz do navegador, em português), escreve e **organiza o texto sozinho**: tira "ééé", "né" e palavras repetidas, pontua, separa frases e parágrafos. Dá para **Desfazer**.

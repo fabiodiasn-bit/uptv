@@ -930,37 +930,86 @@ async function cacheImg(url) {
   i = await loadImg(url, false);
   return i && i.naturalWidth >= 60 ? url : null;
 }
-async function lookupCoverUrl(b) {
-  let gErr = false, oErr = false;
-  try { // Google Livros
-    const q = `intitle:${b.title}${b.author ? ' inauthor:' + b.author : ''}`;
-    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=8&printType=books`);
-    if (!r.ok) throw 0;
-    const it = ((await r.json()).items || []).find(x => x.volumeInfo && x.volumeInfo.imageLinks);
-    if (it) { const l = it.volumeInfo.imageLinks; const u = (l.thumbnail || l.smallThumbnail || '').replace('http://', 'https://').replace('&edge=curl', '').replace(/zoom=\d/, 'zoom=2'); if (u) return u; }
+/* ---------- busca na internet: capa e sinopse ---------- */
+const stripHtml = h => { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<\/li>/gi, '\n'); return (d.textContent || '').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); };
+const normT = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+function trimSynopsis(t, max = 900) {
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max), i = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  return i > 300 ? cut.slice(0, i + 1) : cut.replace(/\s+\S*$/, '') + '…';
+}
+// quão bem um resultado do Google Livros combina com o livro (título e autor)
+function matchScore(b, v) {
+  const t = normT(b.title), vt = normT(v.title); if (!vt || !t) return 0;
+  let s = vt === t ? 3 : (vt.includes(t) || t.includes(vt)) ? 2 : 0; if (!s) return 0;
+  const ba = normT(b.author), last = ba.split(' ').pop();
+  if (ba && (v.authors || []).some(a => { const na = normT(a); return na.includes(ba) || ba.includes(na) || (last && na.includes(last)); })) s += 2;
+  return s;
+}
+async function wikiSynopsis(b) {
+  const r = await fetch('https://pt.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(b.title.replace(/ /g, '_')) + '?redirect=true');
+  if (!r.ok) return '';
+  const j = await r.json(), txt = (j.extract || '') + ' ' + (j.description || '');
+  const last = normT(b.author).split(' ').pop();
+  if (j.type !== 'standard' || !/livro|romance|novela|obra|conto|poema|fábula|ficção|autobiografia/i.test(txt)) return '';
+  if (last && !normT(txt).includes(last)) return '';
+  return trimSynopsis(stripHtml(j.extract || ''), 700);
+}
+// need = { cover, synopsis }: só procura o que falta
+async function lookupInfo(b, need) {
+  const out = { cover: '', synopsis: '', source: '' };
+  let gErr = false, oErr = false, wErr = false;
+  try { // Google Livros: capa e sinopse (em português) numa chamada só
+    const base = `https://www.googleapis.com/books/v1/volumes?maxResults=10&printType=books&q=${encodeURIComponent('intitle:' + b.title + (b.author ? ' inauthor:' + b.author : ''))}`;
+    let bestC = null, bestS = null;
+    for (const extra of ['&langRestrict=pt', '']) {
+      const r = await fetch(base + extra); if (!r.ok) throw new Error('google');
+      for (const it of ((await r.json()).items || [])) {
+        const v = it.volumeInfo || {}, sc = matchScore(b, v); if (sc < 2) continue;
+        const pt = /^pt/i.test(v.language || ''), il = v.imageLinks || {}, img = il.thumbnail || il.smallThumbnail || '';
+        if (img && (!bestC || sc + (pt ? 1 : 0) > bestC.sc)) bestC = { sc: sc + (pt ? 1 : 0), img };
+        const desc = pt && v.description ? trimSynopsis(stripHtml(v.description)) : '';
+        if (desc.length > 40 && (!bestS || sc > bestS.sc)) bestS = { sc, desc };
+      }
+      if ((!need.cover || bestC) && (!need.synopsis || bestS)) break;
+    }
+    if (bestC) out.cover = bestC.img.replace('http://', 'https://').replace('&edge=curl', '').replace(/zoom=\d/, 'zoom=2');
+    if (bestS) { out.synopsis = bestS.desc; out.source = 'Google Livros'; }
   } catch { gErr = true; }
-  try { // Open Library
-    const r = await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(b.title)}${b.author ? '&author=' + encodeURIComponent(b.author) : ''}&limit=8&fields=cover_i`);
-    if (!r.ok) throw 0;
-    const d = ((await r.json()).docs || []).find(x => x.cover_i);
-    if (d) return `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`;
-  } catch { oErr = true; }
-  if (gErr && oErr) throw new Error('offline');
-  return null;
+  if (need.cover && !out.cover) { // Open Library: capa
+    try {
+      const r = await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(b.title)}${b.author ? '&author=' + encodeURIComponent(b.author) : ''}&limit=8&fields=cover_i`);
+      if (!r.ok) throw 0;
+      const d = ((await r.json()).docs || []).find(x => x.cover_i);
+      if (d) out.cover = `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`;
+    } catch { oErr = true; }
+  }
+  if (need.synopsis && !out.synopsis) { // Wikipédia em português: reserva para a sinopse
+    try { const s = await wikiSynopsis(b); if (s) { out.synopsis = s; out.source = 'Wikipédia'; } } catch { wErr = true; }
+  }
+  out.gErr = gErr; // se o Google falhou, o resultado é inconclusivo: tenta de novo depois
+  if (!out.cover && !out.synopsis && gErr) throw new Error('inconclusive');
+  return out;
 }
-async function findCover(b) {
-  if (b.cover || b.coverTried) return;
+// completa o que faltar no livro (capa e/ou sinopse); sem internet, tenta de novo na próxima abertura
+async function findInfo(b) {
+  const needCover = !b.cover && !b.coverTried, needSyn = !(b.synopsis || '').trim() && !b.synopsisTried;
+  if (!needCover && !needSyn) return null;
   try {
-    const url = await lookupCoverUrl(b);
-    if (!url) { b.coverTried = true; save(); return; }
-    const data = await cacheImg(url);
-    b.coverTried = true;
-    if (!data) { save(); return; }
-    b.cover = data; save();
-    clearTimeout(coverTimer); coverTimer = setTimeout(() => { if (!dlg.open && !zoomDlg.open && !locked) render(); }, 600);
-  } catch { /* sem internet: tenta de novo na próxima abertura */ }
+    const info = await lookupInfo(b, { cover: needCover, synopsis: needSyn });
+    let changed = false;
+    if (needCover) { if (info.cover || !info.gErr) b.coverTried = true; if (info.cover) { const data = await cacheImg(info.cover); if (data) { b.cover = data; changed = true; } } }
+    if (needSyn) { if (info.synopsis || !info.gErr) b.synopsisTried = true; if (info.synopsis && !(b.synopsis || '').trim()) { b.synopsis = info.synopsis; b.synopsisSource = info.source; changed = true; } }
+    save();
+    if (changed) { clearTimeout(coverTimer); coverTimer = setTimeout(() => { if (!dlg.open && !zoomDlg.open && !locked) render(); }, 600); }
+    return { cover: !!b.cover, synopsis: !!(b.synopsis || '').trim(), found: changed };
+  } catch {
+    b.infoFails = (b.infoFails || 0) + 1; // depois de 5 tentativas sem conseguir falar com a internet, para de insistir
+    if (b.infoFails >= 5) { b.coverTried = true; b.synopsisTried = true; }
+    save(); return null;
+  }
 }
-async function findAllCovers() { for (const b of [...db.books]) { await findCover(b); await new Promise(r => setTimeout(r, 250)); } }
+async function findAllCovers() { for (const b of [...db.books]) { await findInfo(b); await new Promise(r => setTimeout(r, 250)); } }
 function fileToCover(file, W = 360, H = 540) {
   return new Promise((ok, no) => {
     const img = new Image(), url = URL.createObjectURL(file);
@@ -1270,7 +1319,7 @@ function zoomBook(id) {
   const b = getBook(id); if (!b) return;
   const lines = (b.toc || '').split('\n').map(s => s.trim()).filter(Boolean);
   const panes = {
-    syn: b.synopsis ? `<p>${esc(b.synopsis)}</p>` : `<p class="muted">Sem sinopse ainda. Adicione em “Editar livro”.</p>`,
+    syn: b.synopsis ? `<p>${esc(b.synopsis)}</p>${b.synopsisSource ? `<p class="pc" style="margin-top:10px">Fonte: ${esc(b.synopsisSource)}</p>` : ''}` : `<p class="muted">Sem sinopse ainda.</p><p style="margin-top:10px"><button class="link" type="button" id="synfind">Buscar a sinopse na internet</button> <span class="pc">ou escreva em “Editar livro”</span></p>`,
     toc: lines.length ? `<ol class="toc">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : `<p class="muted">Sem sumário ou prefácio ainda. Adicione em “Editar livro”.</p>`
   };
   zoomDlg.classList.remove('full');
@@ -1282,8 +1331,18 @@ function zoomBook(id) {
       <div class="actions"><a class="btn" id="zopen" href="#/livro/${b.id}">Abrir meu diário deste livro</a></div></div></div>`;
   zoomDlg.querySelectorAll('[data-tab]').forEach(t => t.onclick = () => {
     zoomDlg.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === t));
-    $('#zp', zoomDlg).innerHTML = panes[t.dataset.tab];
+    $('#zp', zoomDlg).innerHTML = panes[t.dataset.tab]; bindSyn();
   });
+  const bindSyn = () => { const bt = $('#synfind', zoomDlg); if (bt) bt.onclick = onFind; };
+  const onFind = async () => {
+    const pane = $('#zp', zoomDlg); pane.innerHTML = '<p class="muted">Buscando a sinopse…</p>';
+    b.synopsisTried = false; const i = await findInfo(b);
+    if (!i) pane.innerHTML = '<p class="muted">Não consegui buscar agora. Verifique a internet e tente de novo.</p><p style="margin-top:10px"><button class="link" type="button" id="synfind">Tentar de novo</button></p>';
+    else if (!b.synopsis) pane.innerHTML = '<p class="muted">Não encontrei uma sinopse em português para este livro.</p><p style="margin-top:10px"><button class="link" type="button" id="synfind">Buscar de novo</button> <span class="pc">ou escreva em “Editar livro”</span></p>';
+    else { panes.syn = `<p>${esc(b.synopsis)}</p>${b.synopsisSource ? `<p class="pc" style="margin-top:10px">Fonte: ${esc(b.synopsisSource)}</p>` : ''}`; pane.innerHTML = panes.syn; }
+    bindSyn();
+  };
+  bindSyn();
   $('.zx', zoomDlg).onclick = () => zoomDlg.close();
   $('#zc', zoomDlg).onclick = () => zoomDlg.classList.toggle('full');
   $('#zopen', zoomDlg).onclick = () => zoomDlg.close();
@@ -1348,6 +1407,7 @@ function wireRating(root) {
 function bookDialog(id) {
   const b = id ? getBook(id) : { title: '', author: '', pages: '', status: 'reading', finishedAt: today(), synopsis: '', toc: '', cover: '' };
   let cv = b.cover || '';
+  const oldSyn = b.synopsis;
   const d = openDlg(`<form id="bf"><h2>${id ? 'Editar livro' : 'Novo livro'}</h2>
     <div class="photo"><span id="cvp"></span><div><button class="btn ghost sm" type="button" id="pickcv">Enviar capa</button> <button class="link" type="button" id="rmcv">remover</button><input type="file" id="cvf" accept="image/*" hidden>
     <p class="muted" style="font-size:12px;margin:8px 0 0;max-width:30ch">Sem capa enviada, o app tenta encontrar uma online.</p></div></div>
@@ -1382,6 +1442,8 @@ function bookDialog(id) {
     const changed = id && (b.title !== data.title || b.author !== data.author);
     if (id) Object.assign(b, data); else { nb = { id: uid(), addedAt: t, log: [], rating: 0, review: '', ...data }; db.books.push(nb); }
     if (!cv) nb.coverTried = id && !changed ? nb.coverTried : false;
+    if (id && data.synopsis !== oldSyn) nb.synopsisSource = '';
+    if (!nb.synopsis) nb.synopsisTried = id && !changed ? nb.synopsisTried : false;
     if (status !== nb.status || !id) {
       nb.status = status;
       if (status === 'reading' && !nb.startedAt) nb.startedAt = t;
@@ -1389,7 +1451,7 @@ function bookDialog(id) {
     if (nb.status === 'read') nb.finishedAt = $('#bd', d).value || t;
     save(); closeDlg();
     if (id) render(); else location.hash = '#/livro/' + nb.id;
-    if (!cv) findCover(nb);
+    if (!nb.synopsis || !cv) { if (!id) toast('Buscando a sinopse e a capa na internet…'); findInfo(nb).then(i => { if (i && i.found && !id) toast('Sinopse e capa encontradas ✿'); }); }
   };
   $('#bt', d).focus();
 }
