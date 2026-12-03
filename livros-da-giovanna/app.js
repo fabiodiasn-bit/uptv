@@ -406,6 +406,7 @@ const IC = {
   user: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6 8-6s7 1.5 8 6"/></svg>',
   mic: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   micBig: '<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
 };
 
@@ -669,17 +670,21 @@ function bookDialog(id) {
   let cv = b.cover || '';
   const oldSyn = b.synopsis;
   const d = openDlg(`<form id="bf"><h2>${id ? 'Editar livro' : 'Novo livro'}</h2>
-    <div class="photo"><span id="cvp"></span><div><button class="btn ghost sm" type="button" id="pickcv">Enviar capa</button> <button class="link" type="button" id="rmcv">remover</button><input type="file" id="cvf" accept="image/*" hidden>
-    <p class="muted" style="font-size:12px;margin:8px 0 0;max-width:30ch">Sem capa enviada, o app tenta encontrar uma online.</p></div></div>
-    <label for="bt">Título</label><input id="bt" type="text" required value="${esc(b.title)}" autocomplete="off">
-    <label for="ba">Autor(a)</label><input id="ba" type="text" value="${esc(b.author)}" autocomplete="off">
-    <div class="two"><div><label for="bpub">Editora <span style="font-weight:400">(opcional)</span></label><input id="bpub" type="text" value="${esc(b.publisher || '')}" autocomplete="off"></div>
-    <div><label for="byr">Ano <span style="font-weight:400">(opcional)</span></label><input id="byr" type="number" min="1000" max="2100" inputmode="numeric" value="${b.year || ''}"></div></div>
-    <div class="two"><div><label for="bp">Páginas</label><input id="bp" type="number" min="1" inputmode="numeric" value="${b.pages || ''}"></div>
-    <div><label for="bs">Situação</label><select id="bs"><option value="reading">Lendo</option><option value="want">Quero ler</option><option value="read">Já li</option></select></div></div>
-    <div id="bdw"><label for="bd">Concluído em</label><input id="bd" type="date" value="${b.finishedAt || today()}"></div>
-    <label for="bsy">Sinopse</label><textarea id="bsy" style="min-height:84px" placeholder="Do que se trata o livro?">${esc(b.synopsis)}</textarea>
-    <label for="btoc">Sumário ou prefácio <span style="font-weight:400">(um item por linha)</span></label><textarea id="btoc" style="min-height:84px" placeholder="Parte 1&#10;Parte 2…">${esc(b.toc)}</textarea>
+    <div class="bkmain">
+      <div class="bkcv"><button type="button" class="cvpick" id="pickcv" aria-label="Enviar a capa"><span id="cvp"></span><span class="cvbadge" aria-hidden="true">${IC.cam}</span></button><button class="link" type="button" id="rmcv">remover capa</button><input type="file" id="cvf" accept="image/*" hidden></div>
+      <div class="bkfields"><label for="bt">Título</label><input id="bt" type="text" required value="${esc(b.title)}" autocomplete="off">
+        <label for="ba">Autor(a)</label><input id="ba" type="text" value="${esc(b.author)}" autocomplete="off"></div></div>
+    <div class="seg" role="radiogroup" aria-label="Situação">${[['want', 'Quero ler'], ['reading', 'Lendo'], ['read', 'Já li']].map(([k, l]) => `<button type="button" role="radio" aria-checked="false" data-st="${k}">${l}</button>`).join('')}</div>
+    <div id="bdw" class="datew"><label for="bd">Concluído em</label><input id="bd" type="date" value="${b.finishedAt || today()}"></div>
+    <details class="acc"><summary><span>Dados da edição</span><small id="acc1s"></small></summary>
+      <div class="accbody"><label for="bpub">Editora</label><input id="bpub" type="text" value="${esc(b.publisher || '')}" autocomplete="off">
+        <div class="two"><div><label for="byr">Ano</label><input id="byr" type="number" min="1000" max="2100" inputmode="numeric" value="${b.year || ''}"></div>
+        <div><label for="bp">Páginas</label><input id="bp" type="number" min="1" inputmode="numeric" value="${b.pages || ''}"></div></div>
+        <p class="hint">A editora e o ano ajudam o app a achar a capa e a sinopse da edição certa.</p></div></details>
+    <details class="acc"><summary><span>Sinopse e sumário</span><small id="acc2s"></small></summary>
+      <div class="accbody"><label for="bsy">Sinopse</label><textarea id="bsy" style="min-height:84px" placeholder="Do que se trata o livro?">${esc(b.synopsis)}</textarea>
+        <label for="btoc">Sumário ou prefácio <span style="font-weight:400">(um item por linha)</span></label><textarea id="btoc" style="min-height:84px" placeholder="Parte 1&#10;Parte 2…">${esc(b.toc)}</textarea>
+        ${id ? '' : '<p class="hint">Se deixar a sinopse em branco, o app procura sozinho na internet.</p>'}</div></details>
     <div class="actions"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" id="cx">Cancelar</button>
     ${id ? `<button class="btn danger" type="button" id="rm" style="margin-left:auto">Excluir</button>` : ''}</div></form>`);
   const showCv = () => { $('#cvp', d).innerHTML = cover({ title: $('#bt', d).value || 'Título', author: $('#ba', d).value, cover: cv }, 'sm'); };
@@ -687,8 +692,18 @@ function bookDialog(id) {
   $('#pickcv', d).onclick = () => $('#cvf', d).click();
   $('#rmcv', d).onclick = () => { cv = ''; showCv(); };
   $('#cvf', d).onchange = async e => { const f = e.target.files[0]; if (!f) return; try { cv = await fileToCover(f); showCv(); } catch { toast('Não consegui abrir essa imagem'); } };
-  const s = $('#bs', d); s.value = b.status;
-  const sync = () => { $('#bdw', d).style.display = s.value === 'read' ? '' : 'none'; }; sync(); s.onchange = sync;
+  // situação em três botões; a data de conclusão só aparece em "Já li"
+  let status = b.status;
+  const segs = d.querySelectorAll('[data-st]');
+  const syncSeg = () => { segs.forEach(x => x.setAttribute('aria-checked', x.dataset.st === status)); $('#bdw', d).style.display = status === 'read' ? '' : 'none'; };
+  segs.forEach(x => x.onclick = () => { status = x.dataset.st; syncSeg(); }); syncSeg();
+  // resumo de cada aba, para ela ver o que tem lá dentro sem abrir
+  const prev = () => {
+    const pg = $('#bp', d).value;
+    $('#acc1s', d).textContent = [$('#bpub', d).value.trim(), $('#byr', d).value, pg ? pg + ' pág.' : ''].filter(Boolean).join(' · ') || 'opcional';
+    $('#acc2s', d).textContent = $('#bsy', d).value.trim() ? 'preenchida' : (id ? 'vazia' : 'busca automática');
+  };
+  ['bpub', 'byr', 'bp', 'bsy'].forEach(i => $('#' + i, d).addEventListener('input', prev)); prev();
   $('#cx', d).onclick = closeDlg;
   if (id) $('#rm', d).onclick = async () => {
     if (!await askConfirm(`Excluir “${b.title}” e todo o seu histórico?`, 'Excluir')) return;
@@ -697,7 +712,7 @@ function bookDialog(id) {
   };
   $('#bf', d).onsubmit = e => {
     e.preventDefault();
-    const status = s.value, t = today();
+    const t = today();
     const data = { title: $('#bt', d).value.trim(), author: $('#ba', d).value.trim(), pages: Number($('#bp', d).value) || 0, publisher: $('#bpub', d).value.trim(), year: Number($('#byr', d).value) || 0, synopsis: $('#bsy', d).value.trim(), toc: $('#btoc', d).value.trim(), cover: cv };
     if (!data.title) return;
     let nb = b;
