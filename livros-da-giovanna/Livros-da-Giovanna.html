@@ -793,6 +793,21 @@ details.acc[open] summary small{display:none}
 .cover.isread:not(.has-img) b{padding-right:20px}
 .cover.isread.xs:not(.has-img) b{padding-right:8px}
 .cover.isread.lg:not(.has-img) b,.cover.isread.xl:not(.has-img) b{padding-right:52px}
+
+
+/* ===== guia: colocar o app na tela inicial ===== */
+.instbanner{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;margin:0 0 14px;padding:14px 16px;border-radius:6px;background:var(--noise),linear-gradient(135deg,#efe5ff,#fbe9f1);outline:2px dashed #b9a2ee;outline-offset:-7px;box-shadow:0 2px 3px rgba(61,38,24,.1),0 8px 16px rgba(61,38,24,.12)}
+.ib-ic{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#8b5cf0,#4b2a9e);color:#fff;display:grid;place-items:center;box-shadow:0 6px 12px rgba(75,42,158,.35)}
+.ib-ic svg{width:22px;height:22px}
+.ib-t{display:grid;gap:1px;line-height:1.35}.ib-t b{font-size:15px;color:#3a1d85}.ib-t span{font-size:12.5px;color:var(--muted)}
+.ib-b{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;margin-top:6px}
+.ib-b .btn{width:100%;min-height:42px}.ib-b .link{justify-self:center}
+.gstep{display:grid;grid-template-columns:32px 1fr 52px;gap:12px;align-items:center;padding:12px 0;border-top:1.5px dashed var(--tan)}
+.gstep:first-child{border-top:0}
+.gnum{width:30px;height:30px;border-radius:50%;background:var(--btn);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.gtx{display:grid;gap:2px;line-height:1.35;min-width:0}.gtx b{font-size:15px}.gtx span{font-size:12.5px;color:var(--muted)}
+.gart{width:50px;height:50px;border-radius:12px;background:#fffaf0;border:2px dashed var(--tan);display:grid;place-items:center;color:var(--p700)}
+.gart img{display:block}
 </style>
 </head>
 <body>
@@ -1193,13 +1208,39 @@ const isStandalone = () => matchMedia('(display-mode: standalone)').matches || n
 const canInstallHere = () => /^https?:$/.test(location.protocol) && !!document.querySelector('link[rel=manifest]') && !isStandalone();
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; if (!locked && location.hash === '#/perfil' && !dlg.open) render(); });
 addEventListener('appinstalled', () => { deferredInstall = null; toast('App instalado ✿'); if (!locked) render(); });
+const platform = () => { const ua = navigator.userAgent; return /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /android/i.test(ua) ? 'android' : 'pc'; };
 function installCard() {
   if (!canInstallHere()) return '';
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  const how = deferredInstall ? '<button class="btn" id="installbtn">Instalar app</button>'
-    : ios ? '<p class="muted" style="margin:0;font-size:14px">No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta) e depois em <b>Adicionar à Tela de Início</b>.</p>'
-    : '<p class="muted" style="margin:0;font-size:14px">No menu do navegador (<b>⋮</b>), escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</p>';
-  return `<section class="sec"><h2 class="sh"><span>Instalar no celular</span></h2><div class="card"><p style="margin:0 0 12px;font-size:14px">Coloque o ícone na tela inicial e abra o app como qualquer outro. Depois da primeira vez ele funciona sem internet.</p>${how}</div></section>`;
+  return `<section class="sec"><h2 class="sh"><span>Instalar no celular</span></h2><div class="card">
+    <p style="margin:0;font-size:14px">Coloque o ícone do app na tela inicial e abra como qualquer outro app. Depois da primeira vez ele funciona até sem internet.</p>
+    <div class="actions eq">${deferredInstall ? '<button class="btn" id="installbtn">Instalar agora</button>' : ''}<button class="btn ${deferredInstall ? 'ghost' : ''}" id="guidebtn">Mostrar como</button></div></div></section>`;
+}
+// aviso na estante: só aparece no navegador (não no app instalado) e some se ela tocar em "Agora não"
+const installBanner = () => canInstallHere() && !db.profile.installDismissed ? `<div class="instbanner" role="status"><span class="ib-ic" aria-hidden="true">${IC.phone}</span><div class="ib-t"><b>Deixe o app na tela inicial</b><span>Com o ícone no celular, ele abre como um app de verdade.</span></div><div class="ib-b"><button class="btn sm" id="bnguide">Mostrar como</button><button class="link" id="bnlater">Agora não</button></div></div>` : '';
+// guia ilustrado, passo a passo, para iPhone, Android e computador
+function installGuideDialog() {
+  const ic = { share: IC.share, dots: IC.dots, plus: IC.plusbox, link: IC.link, home: `<img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+PGRlZnM+CiAgPGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9Ii4xIiB5MT0iMCIgeDI9Ii45IiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOTI2NmY1Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjM2ExZDg1Ii8+PC9saW5lYXJHcmFkaWVudD4KICA8bGluZWFyR3JhZGllbnQgaWQ9ImJrIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOTI2NmY1Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjM2ExZDg1Ii8+PC9saW5lYXJHcmFkaWVudD4KICA8cGF0dGVybiBpZD0iZG90cyIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBwYXR0ZXJuVW5pdHM9InVzZXJTcGFjZU9uVXNlIj48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2IiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuMTQiLz48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI2IiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuMTQiLz48L3BhdHRlcm4+CiAgPGZpbHRlciBpZD0ic2giIHg9Ii0yMCUiIHk9Ii0yMCUiIHdpZHRoPSIxNDAlIiBoZWlnaHQ9IjE1MCUiPjxmZURyb3BTaGFkb3cgZHg9IjAiIGR5PSIxMCIgc3RkRGV2aWF0aW9uPSIxMCIgZmxvb2QtY29sb3I9IiMxYzBjNGEiIGZsb29kLW9wYWNpdHk9Ii40NSIvPjwvZmlsdGVyPjwvZGVmcz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyNTYgMjU2KSBzY2FsZSgxKSB0cmFuc2xhdGUoLTI1NiAtMjU2KSI+CiAgICA8ZyBmaWx0ZXI9InVybCgjc2gpIj48ZyBmaWxsPSIjZmZmNGRmIiBzdHJva2U9IiNlN2NmYTUiIHN0cm9rZS13aWR0aD0iMyI+PGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIyMDYiLz48Y2lyY2xlIGN4PSI0NjIuMCIgY3k9IjI1Ni4wIiByPSIzMS45Ii8+PGNpcmNsZSBjeD0iNDQ5LjYiIGN5PSIzMjYuNSIgcj0iMzEuOSIvPjxjaXJjbGUgY3g9IjQxMy44IiBjeT0iMzg4LjQiIHI9IjMxLjkiLz48Y2lyY2xlIGN4PSIzNTkuMCIgY3k9IjQzNC40IiByPSIzMS45Ii8+PGNpcmNsZSBjeD0iMjkxLjgiIGN5PSI0NTguOSIgcj0iMzEuOSIvPjxjaXJjbGUgY3g9IjIyMC4yIiBjeT0iNDU4LjkiIHI9IjMxLjkiLz48Y2lyY2xlIGN4PSIxNTMuMCIgY3k9IjQzNC40IiByPSIzMS45Ii8+PGNpcmNsZSBjeD0iOTguMiIgY3k9IjM4OC40IiByPSIzMS45Ii8+PGNpcmNsZSBjeD0iNjIuNCIgY3k9IjMyNi41IiByPSIzMS45Ii8+PGNpcmNsZSBjeD0iNTAuMCIgY3k9IjI1Ni4wIiByPSIzMS45Ii8+PGNpcmNsZSBjeD0iNjIuNCIgY3k9IjE4NS41IiByPSIzMS45Ii8+PGNpcmNsZSBjeD0iOTguMiIgY3k9IjEyMy42IiByPSIzMS45Ii8+PGNpcmNsZSBjeD0iMTUzLjAiIGN5PSI3Ny42IiByPSIzMS45Ii8+PGNpcmNsZSBjeD0iMjIwLjIiIGN5PSI1My4xIiByPSIzMS45Ii8+PGNpcmNsZSBjeD0iMjkxLjgiIGN5PSI1My4xIiByPSIzMS45Ii8+PGNpcmNsZSBjeD0iMzU5LjAiIGN5PSI3Ny42IiByPSIzMS45Ii8+PGNpcmNsZSBjeD0iNDEzLjgiIGN5PSIxMjMuNiIgcj0iMzEuOSIvPjxjaXJjbGUgY3g9IjQ0OS42IiBjeT0iMTg1LjUiIHI9IjMxLjkiLz48L2c+CiAgICA8Y2lyY2xlIGN4PSIyNTYiIGN5PSIyNTYiIHI9IjE3My4wIiBmaWxsPSJub25lIiBzdHJva2U9IiNkOWJkOGUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWRhc2hhcnJheT0iMTAgOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPgogICAgPHBhdGggZD0iTTM2NiAxMjAgUTM3MS43NiAxNTAuMjQgNDAyIDE1NiBRMzcxLjc2IDE2MS43NiAzNjYgMTkyIFEzNjAuMjQgMTYxLjc2IDMzMCAxNTYgUTM2MC4yNCAxNTAuMjQgMzY2IDEyMFoiIGZpbGw9IiM5MjY2ZjUiLz48cGF0aCBkPSJNMTQ4IDE0OSBRMTUxLjA0IDE2NC45NiAxNjcgMTY4IFExNTEuMDQgMTcxLjA0IDE0OCAxODcgUTE0NC45NiAxNzEuMDQgMTI5IDE2OCBRMTQ0Ljk2IDE2NC45NiAxNDggMTQ5WiIgZmlsbD0iI2Y3YTljNiIvPjxjaXJjbGUgY3g9IjM5MiIgY3k9IjIyMiIgcj0iOCIgZmlsbD0iIzhhNWEzYyIvPjxjaXJjbGUgY3g9IjEzMCIgY3k9IjIzNiIgcj0iNiIgZmlsbD0iI2ZmZDI3YSIvPgogICAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjU2IDI3Mikgc2NhbGUoMS4yKSB0cmFuc2xhdGUoLTI1NiAtMjcyKSI+PGcgZmlsbD0idXJsKCNiaykiIHN0cm9rZT0idXJsKCNiaykiIHN0cm9rZS13aWR0aD0iMTYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yNTYgMzM4IEMyMjggMzE0IDE3NiAzMDYgMTM4IDMxOCBMMTM4IDIwNiBDMTc2IDE5NCAyMjggMjAyIDI1NiAyMjggWiIvPjxwYXRoIGQ9Ik0yNTYgMzM4IEMyODQgMzE0IDMzNiAzMDYgMzc0IDMxOCBMMzc0IDIwNiBDMzM2IDE5NCAyODQgMjAyIDI1NiAyMjggWiIvPjwvZz4KICAgIDxwYXRoIGQ9Ik0yNTYgMjMyIFYzMzQiIHN0cm9rZT0iI2ZmZjRkZiIgc3Ryb2tlLXdpZHRoPSI3IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii45Ii8+CiAgICA8ZyBzdHJva2U9IiNmZmY0ZGYiIHN0cm9rZS13aWR0aD0iOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIiBvcGFjaXR5PSIuODUiPjxwYXRoIGQ9Ik0xNjYgMjM4IEMxOTAgMjM0IDIxNCAyNDAgMjMwIDI1MCIvPjxwYXRoIGQ9Ik0xNjYgMjY0IEMxOTAgMjYwIDIxNCAyNjYgMjMwIDI3NiIvPjxwYXRoIGQ9Ik0xNjYgMjkwIEMxOTAgMjg2IDIxNCAyOTIgMjMwIDMwMiIvPjxwYXRoIGQ9Ik0yODIgMjUwIEMyOTggMjQwIDMyMiAyMzQgMzQ2IDIzOCIvPjxwYXRoIGQ9Ik0yODIgMjc2IEMyOTggMjY2IDMyMiAyNjAgMzQ2IDI2NCIvPjwvZz48cGF0aCBkPSJNMjg2IDMzMCBWMzk4IEwzMDQgMzgyIEwzMjIgMzk4IFYzMjIgWiIgZmlsbD0iI2Y3YTljNiIgc3Ryb2tlPSIjZjdhOWM2IiBzdHJva2Utd2lkdGg9IjgiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9nPjwvc3ZnPg==" alt="" width="34" height="34">`, pc: IC.pc };
+  const G = {
+    ios: [['link', 'Abra o link no <b>Safari</b>', 'Precisa ser o Safari, o navegador azul com uma bússola.'], ['share', 'Toque em <b>Compartilhar</b>', 'É o quadradinho com uma seta para cima, embaixo da tela.'], ['plus', 'Escolha <b>Adicionar à Tela de Início</b>', 'Role a lista para baixo até achar.'], ['home', 'Toque em <b>Adicionar</b>', 'Pronto! O ícone aparece na tela inicial.']],
+    android: [['link', 'Abra o link no <b>Chrome</b>', 'O navegador redondo, vermelho, amarelo, verde e azul.'], ['dots', 'Toque nos <b>três pontinhos</b> (⋮)', 'Ficam no canto de cima da tela.'], ['plus', 'Escolha <b>Instalar app</b>', 'Em alguns celulares aparece como “Adicionar à tela inicial”.'], ['home', 'Toque em <b>Instalar</b>', 'Pronto! O ícone aparece na tela inicial.']],
+    pc: [['link', 'Abra o link no <b>Chrome</b> ou no <b>Edge</b>', 'No computador, pelo navegador.'], ['pc', 'Clique no ícone de <b>instalar</b>', 'Fica no fim da barra de endereço (um monitor com uma seta).'], ['plus', 'Clique em <b>Instalar</b>', 'Se não achar o ícone, abra o menu ⋮ e escolha “Instalar Livros da Giovanna”.'], ['home', 'O atalho aparece na <b>área de trabalho</b>', 'E também no menu de aplicativos.']]
+  };
+  let cur = platform();
+  const d = openDlg(`<h2>Colocar o app na tela inicial</h2><p class="muted" style="margin:4px 0 0;font-size:14px">Assim ele abre como um app de verdade, com o ícone no celular.</p>
+    ${deferredInstall ? '<div class="actions" style="margin-top:14px"><button class="btn" id="gInstall">Instalar agora</button></div>' : ''}
+    <div class="tabs" role="tablist" style="margin:16px 0 4px">${[['ios', 'iPhone'], ['android', 'Android'], ['pc', 'Computador']].map(([k, l]) => `<button type="button" role="tab" data-g="${k}" aria-selected="false">${l}</button>`).join('')}</div>
+    <div id="gsteps"></div>
+    <p class="hint" id="gtip"></p>
+    <div class="actions"><button class="btn" id="cx">Entendi</button></div>`);
+  const draw = () => {
+    d.querySelectorAll('[data-g]').forEach(t => t.setAttribute('aria-selected', t.dataset.g === cur));
+    $('#gsteps', d).innerHTML = G[cur].map((s, i) => `<div class="gstep"><span class="gnum">${i + 1}</span><div class="gtx"><b>${s[1]}</b><span>${s[2]}</span></div><span class="gart" aria-hidden="true">${ic[s[0]]}</span></div>`).join('');
+    $('#gtip', d).innerHTML = cur === 'pc' ? '' : 'Abriu o link <b>dentro do WhatsApp</b>? Toque no ícone do navegador (ou nos três pontinhos) e escolha <b>Abrir no navegador</b>. Depois siga os passos.';
+  };
+  d.querySelectorAll('[data-g]').forEach(t => t.onclick = () => { cur = t.dataset.g; draw(); });
+  draw();
+  if ($('#gInstall', d)) $('#gInstall', d).onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch {} deferredInstall = null; closeDlg(); render(); };
+  $('#cx', d).onclick = closeDlg;
 }
 
 /* ---------- ícones ---------- */
@@ -1214,6 +1255,12 @@ const IC = {
   mic: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   micBig: '<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   cam: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
+  share: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8.5 6.5 12 3l3.5 3.5"/><path d="M7 10H5.5A1.5 1.5 0 0 0 4 11.5v8A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18.5 10H17"/></svg>',
+  dots: '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
+  plusbox: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>',
+  link: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',
+  pc: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 7v5M9.5 10 12 12.5 14.5 10M8 20h8M12 16v4"/></svg>',
   trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
 };
 
@@ -1301,7 +1348,7 @@ function libraryView() {
   const pages = read.reduce((s, b) => s + (b.pages || 0), 0), a = avg(read), goal = Number(db.profile.goal) || 0;
   return `${header()}<main class="view lib">
     ${masthead()}
-    ${backupReminder()}
+    ${installBanner() || backupReminder()}
     <section class="yearbar">
       <div class="yb-top"><button class="arrow" data-year="-1" aria-label="Ano anterior" ${year <= min ? 'disabled style="opacity:.3;cursor:default"' : ''}>‹</button><span class="y">${year}</span><button class="arrow" data-year="1" aria-label="Próximo ano" ${year >= max ? 'disabled style="opacity:.3;cursor:default"' : ''}>›</button>
         <div class="yb-actions"><button class="btn sm vtalk" id="voicehome">${IC.mic} <span>Falar</span></button><button class="btn sm" id="add">+ Livro</button></div></div>
@@ -2049,6 +2096,9 @@ function bind() {
     db.posts = db.posts.filter(p => !p.sample); db.postsSeeded = true;
     save(); render(); toast('Exemplos removidos');
   });
+  on('#guidebtn', installGuideDialog);
+  on('#bnguide', installGuideDialog);
+  on('#bnlater', () => { db.profile.installDismissed = true; save(); render(); });
   on('#installbtn', async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch {} deferredInstall = null; render(); });
   on('#fbadd', feedbackDialog);
   on('#fbcopy', async () => { try { await navigator.clipboard.writeText(feedbackText()); toast('Copiado! Agora é só colar na conversa'); } catch { toast('Não consegui copiar'); } });
